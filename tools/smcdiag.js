@@ -100,7 +100,8 @@ function shuffled(d, seed) {
 }
 function capN(all, n) { const acc = [], open = []; for (const r of [...all].sort((a, b) => a.inT - b.inT)) { while (open.length && open[0] <= r.inT) open.shift(); if (open.length >= n) continue; acc.push(r); open.push(r.t); open.sort((a, b) => a - b); } return acc; }
 
-(async () => {
+module.exports = { shuffled, capN, willr };
+if (require.main === module) (async () => {
   const data = await load();
   const syms = Object.keys(data).slice(0, +process.env.TOPN || 60).filter(s => data[s].htf && data[s].htf.length > 400 && data[s].ltf && data[s].ltf.length > 1000);
   const t0 = process.env.T0 ? Date.parse(process.env.T0) : Date.UTC(2025, 0, 1), Y0 = new Date(t0).getUTCFullYear(), HALVES = [Y0 + '上', Y0 + '下', (Y0 + 1) + '上', (Y0 + 1) + '下'];
