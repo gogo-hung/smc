@@ -153,7 +153,7 @@ const donchian = (nb, am) => (d) => {
     sigs.push({ i, dir, riskAbs: am * A[i], rr: 3, maxBars: 24, flip: k => dir > 0 ? b[k].c < lX[k - 1] : b[k].c > hX[k - 1] }); }
   return simulate(b, sigs, H);
 };
-module.exports = { S, stat, cap, H, load, flipST, donchian };
+module.exports = { S, stat, cap, H, load, flipST, donchian, ema, sma, atr, rsi, supertrend, trendSeries, aligner, hiN, loN, macdHist };
 if (require.main === module) (async () => {
   const data = await load();
   const syms = Object.keys(data).filter(s => data[s].htf && data[s].htf.length > 400 && data[s].ltf && data[s].ltf.length > 1000);
