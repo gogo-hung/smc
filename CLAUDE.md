@@ -34,7 +34,7 @@ SMC（`src/smc.js`）還在跑，但已改成輔助：`smcPush: 'off'`，不建�
 - `src/tracker.js`：建單、追蹤（保本／移動止損／出場）、成績單（依策略分組；`perf()`＝實盤表現：扣來回手續費 0.05%×2＋資金費率每 8h 0.01% 的 R、資金曲線、獲利因子、回撤、跟回測基準 `BENCH` 對照，回撤超過停用線（回測最大回撤×1.2：趨勢 −39R、訊號 −46R）亮紅燈）、推播文字（`onTrend` 趨勢策略、`onSignal` 訊號策略）
 - `src/notify.js`：Discord Webhook／Telegram；卡片顏色依標題文字決定；有設環境變數 `DISCORD_WEBHOOK_SIGNAL` 時，標題有「訊號策略」的推播改推到那個頻道
 - `src/sentiment.js`：右側情緒卡（市場平均 RSI、恐懼貪婪、整體市場、BTC 多空比／未平倉量、穩定幣、資金費率；Binance 失敗改 OKX）＋「分析師」頁（`analyze()` 把以上數據用固定規則打分判斷多空，頁首「分析師」按鈕打開）
-- `src/members.js`：會員（回測頁和 `/api/history` 只有管理員能用；不開放註冊；超級管理者在 `/admin` 新增會員＝BingX UID＋初始密碼，可停用／重設密碼）；session 存 cookie `jbp`（30 天）。`MEMBER_GATE` 預設開：沒登入的人首頁導到 `/login`、`/api/*` 回 401（`/api/ping`、`/api/health`、`/api/cron`、`/api/ledger` 例外）。超級管理者帳號 `admin`，密碼只存雜湊（`SUPER_HASH`，可用環境變數 `SUPER_ADMIN_HASH` 換）；密碼填 `ADMIN_TOKEN` 也能登入
+- `src/members.js`：會員（不開放註冊；在 `/admin` 新增會員＝BingX UID＋初始密碼＋身分，可停用／重設密碼／切換身分）。身分 `role`：`member` 一般使用者（看不到成績單和回測，`/api/stats`、`/api/history` 回 403）、`admin` 管理者（跟超級管理者一樣能看成績單、回測、進會員管理；不能停用／刪除／改自己）；session 存 cookie `jbp`（30 天）。`MEMBER_GATE` 預設開：沒登入的人首頁導到 `/login`、`/api/*` 回 401（`/api/ping`、`/api/health`、`/api/cron`、`/api/ledger` 例外）。超級管理者帳號 `admin`，密碼只存雜湊（`SUPER_HASH`，可用環境變數 `SUPER_ADMIN_HASH` 換）；密碼填 `ADMIN_TOKEN` 也能登入
 - `public/login.html`（登入頁，區塊輸送帶動畫）、`public/admin.html`（會員管理）
 - `src/store.js`：有 Upstash Redis 就永久保存，沒有就存 `data/`
 - `src/coin.js`：幣種搜尋＋單一幣分析。`symbols()`＝BingX 全部 USDT 永續（排除美股等 tradfi，依成交額排序，快取 5 分鐘，`/api/symbols`）；`analyze(sym)`＝4H/日線趨勢、1H Supertrend、MACD、RSI、%B、量能、支撐壓力、跟 BTC 比強弱、資金費率 → 打分（跟分析師同一套級距）＋兩個策略目前狀態＋持倉＋4H K 線（`/api/coin?sym=`，不在掃描名單的幣當場抓 K 線，快取 3 分鐘）。報價跟 1H 收盤差超過 20% 時用 K 線收盤。`scanned`＝在前 60 名推播名單；其他幣只顯示分析、不推播

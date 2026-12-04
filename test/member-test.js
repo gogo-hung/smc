@@ -49,6 +49,23 @@ const server = require('../src/server');
   assert.notStrictEqual((await req('GET', '/api/sentiment', null, { cookie: c })).status, 401);
   assert.strictEqual((await req('GET', '/api/admin/members', null, { cookie: c })).status, 401, '一般會員不能進後台');
   assert.strictEqual((await req('GET', '/api/history?sym=BTC&days=7', null, { cookie: c })).status, 403, '一般會員不能用回測');
+  assert.strictEqual((await req('GET', '/api/stats', null, { cookie: c })).status, 403, '一般會員不能看成績單');
+  assert.strictEqual((await req('GET', '/api/stats', null, { cookie: adminCk })).status, 200, '管理員能看成績單');
+  assert.strictEqual(list[0].role, 'member', '預設一般使用者');
+
+  // 設成管理者 → 能看成績單、進後台；不能改自己的身分
+  list = (await req('POST', '/api/admin/members', { uid: '12345678', action: 'role', note: 'admin' }, { cookie: adminCk })).json();
+  assert.strictEqual(list[0].role, 'admin');
+  assert.strictEqual((await req('GET', '/api/member/me', null, { cookie: c })).json().admin, true);
+  assert.strictEqual((await req('GET', '/api/stats', null, { cookie: c })).status, 200, '管理者能看成績單');
+  assert.strictEqual((await req('GET', '/api/admin/members', null, { cookie: c })).status, 200, '管理者能進後台');
+  assert.strictEqual((await req('POST', '/api/admin/members', { uid: '12345678', action: 'role', note: 'member' }, { cookie: c })).status, 400, '不能改自己');
+  assert.strictEqual((await req('POST', '/api/admin/members', { uid: '12345678', action: 'role', note: 'boss' }, { cookie: adminCk })).status, 400, '身分只能兩種');
+  let l2 = (await req('POST', '/api/admin/members', { action: 'create', uid: '87654321', password: 'secret2', role: 'admin' }, { cookie: adminCk })).json();
+  assert.strictEqual(l2.find(m => m.uid === '87654321').role, 'admin', '新增時可直接設管理者');
+  await req('POST', '/api/admin/members', { uid: '87654321', action: 'delete' }, { cookie: adminCk });
+  await req('POST', '/api/admin/members', { uid: '12345678', action: 'role', note: 'member' }, { cookie: adminCk });
+  assert.strictEqual((await req('GET', '/api/stats', null, { cookie: c })).status, 403, '改回一般使用者立刻生效');
 
   // 停用 → 立刻登出
   await req('POST', '/api/admin/members', { uid: '12345678', action: 'revoke', note: '測試' }, { cookie: adminCk });

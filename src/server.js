@@ -87,7 +87,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/member/me') return me ? send(res, 200, { ...me, gate: GATE }) : send(res, 401, { error: '沒有登入', gate: GATE });
     if (url.pathname === '/api/admin/members') {
       if (!authorized(req) && !(me && me.admin)) return send(res, 401, { error: '需要管理員密碼' });
-      try { if (req.method === 'POST') { const b = await readBody(req); return send(res, 200, b.action === 'create' ? await members.create(b) : await members.act(b)); } return send(res, 200, await members.list()); } catch (e) { return fail(res, e); }
+      try { if (req.method === 'POST') { const b = await readBody(req); return send(res, 200, b.action === 'create' ? await members.create(b) : await members.act(b, me && me.uid)); } return send(res, 200, await members.list()); } catch (e) { return fail(res, e); }
     }
     // ---- 門禁：沒登入只能看登入頁 ----
     if (GATE && !me) {
@@ -156,7 +156,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: await notify.send('🔔 <b>聚寶盆：推播測試</b>\n設定成功！之後新訊號、接近進場、移保本、止盈止損、數據公布前都會推到這裡。') });
     }
     // 訊號成績單
-    if (url.pathname === '/api/stats' && req.method === 'GET') return send(res, 200, tracker.stats(url.searchParams.get('all') === '1'));
+    if (url.pathname === '/api/stats' && req.method === 'GET') {
+      if (GATE && !(me && me.admin)) return send(res, 403, { error: '成績單只有管理者可以看' });
+      return send(res, 200, tracker.stats(url.searchParams.get('all') === '1'));
+    }
     // 交易紀錄（私人資料，看和改都要密碼）
     if (url.pathname === '/api/journal') {
       if (!authorized(req)) return send(res, 401, { error: '需要管理員密碼' });

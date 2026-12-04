@@ -24,15 +24,17 @@ h1{margin:0;font-size:26px;font-weight:900}
 .uid{font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700}
 .meta{font-size:12.5px;color:var(--dim);margin-top:4px;line-height:1.6}
 .tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;vertical-align:2px}
+.tag.admin{background:rgba(120,150,255,.16);color:#9db4ff}
 .tag.pending{background:rgba(240,180,76,.15);color:var(--gold)}.tag.approved{background:rgba(47,191,155,.15);color:var(--green)}.tag.rejected{background:rgba(238,106,106,.15);color:var(--red)}
 .acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .btn.ok{background:var(--green);color:#04201a;border-color:transparent}
 .btn.no{color:var(--red)}
-.add{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:10px;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.add{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 130px auto;align-items:end;gap:10px;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .fld{display:flex;flex-direction:column;gap:6px;min-width:0}
 .fld label{font-size:12.5px;color:var(--muted)}
+.fld select{height:44px;padding:0 10px;border-radius:8px;border:1px solid #2a3550;background:#070b14;color:var(--fg);font-size:15px;font-family:inherit;width:100%}
 .fld input{height:44px;padding:0 12px;border-radius:8px;border:1px solid #2a3550;background:#070b14;color:var(--fg);font-size:15px;font-family:inherit;width:100%}
-@media (max-width:700px){.add{grid-template-columns:1fr}}
+@media (max-width:820px){.add{grid-template-columns:1fr}}
 .empty{padding:40px;text-align:center;color:var(--dim);border:1px dashed var(--line);border-radius:12px}
 .copy{margin-left:6px;border:0;background:none;color:var(--dim);cursor:pointer;font-size:12px;text-decoration:underline;padding:2px}
 @media (max-width:560px){.row{grid-template-columns:1fr}.acts{justify-content:flex-start}}
@@ -48,9 +50,10 @@ h1{margin:0;font-size:26px;font-weight:900}
     <div class="fld"><label for="nUid">BingX UID</label><input id="nUid" inputmode="numeric" required placeholder="123456789"></div>
     <div class="fld"><label for="nName">Discord 名稱</label><input id="nName" maxlength="40" placeholder="選填"></div>
     <div class="fld"><label for="nPw">初始密碼</label><input id="nPw" minlength="6" required></div>
+    <div class="fld"><label for="nRole">身分</label><select id="nRole"><option value="member">一般使用者</option><option value="admin">管理者</option></select></div>
     <button class="btn ok" type="submit" style="align-self:end;height:44px">新增會員</button>
   </form>
-  <p style="margin:0;color:var(--dim);font-size:13px;line-height:1.7">新增前先到 BingX 代理後台確認 UID 是你邀請的。把 UID 和初始密碼私訊給對方就能登入；「停用」會立刻把他登出，「重設密碼」也會。</p>
+  <p style="margin:0;color:var(--dim);font-size:13px;line-height:1.7">新增前先到 BingX 代理後台確認 UID 是你邀請的。把 UID 和初始密碼私訊給對方就能登入；「停用」會立刻把他登出，「重設密碼」也會。<br>身分：<b>一般使用者</b>看得到交易室、策略看板、推播，看不到成績單和回測；<b>管理者</b>跟你一樣能看成績單、回測，也能進這個會員管理頁。</p>
   <div class="stats" id="stats"></div>
   <div class="filters" id="filters"></div>
   <div class="list" id="list"><div class="empty">載入中…</div></div>
@@ -69,13 +72,14 @@ h1{margin:0;font-size:26px;font-weight:900}
   }
   function render() {
     const c = s => all.filter(m => m.status === s).length;
-    $('stats').innerHTML = [['使用中', c('approved')], ['已停用', c('rejected')]].map(([k, v]) => `<div class="stat">${k}<b>${v}</b></div>`).join('');
+    $('stats').innerHTML = [['使用中', c('approved')], ['管理者', all.filter(m => m.role === 'admin' && m.status === 'approved').length], ['已停用', c('rejected')]].map(([k, v]) => `<div class="stat">${k}<b>${v}</b></div>`).join('');
     $('filters').innerHTML = [['approved', '使用中'], ['rejected', '已停用'], ['all', '全部']].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${t}</button>`).join('');
     const rows = all.filter(m => filter === 'all' || m.status === filter);
     $('list').innerHTML = rows.length ? rows.map(m => `<div class="row"><div>
-        <span class="uid">${esc(m.uid)}</span><button class="copy" type="button" data-copy="${esc(m.uid)}">複製</button><span class="tag ${m.status}">${ZH[m.status]}</span>
+        <span class="uid">${esc(m.uid)}</span><button class="copy" type="button" data-copy="${esc(m.uid)}">複製</button><span class="tag ${m.status}">${ZH[m.status]}</span><span class="tag ${m.role === 'admin' ? 'admin' : ''}" style="${m.role === 'admin' ? '' : 'background:#1a2238;color:var(--muted)'}">${m.role === 'admin' ? '管理者' : '一般使用者'}</span>
         <div class="meta">Discord：${esc(m.name) || '—'}｜建立 ${ft(m.at)}${m.lastLogin ? `｜最後登入 ${ft(m.lastLogin)}` : ''}${m.note ? `｜原因：${esc(m.note)}` : ''}</div></div>
         <div class="acts">${m.status !== 'approved' ? `<button class="btn ok" type="button" data-a="approve" data-u="${esc(m.uid)}">恢復</button>` : ''}
+          <button class="btn" type="button" data-a="role" data-r="${m.role === 'admin' ? 'member' : 'admin'}" data-u="${esc(m.uid)}">${m.role === 'admin' ? '改成一般使用者' : '設為管理者'}</button>
           <button class="btn" type="button" data-a="reset" data-u="${esc(m.uid)}">重設密碼</button>
           ${m.status === 'approved' ? `<button class="btn no" type="button" data-a="revoke" data-u="${esc(m.uid)}">停用</button>` : ''}
           <button class="btn" type="button" data-a="delete" data-u="${esc(m.uid)}">刪除</button></div></div>`).join('')
@@ -89,11 +93,12 @@ h1{margin:0;font-size:26px;font-weight:900}
     let note = '';
     if (a === 'revoke') { note = prompt('停用原因（對方登入時會看到，可留空）：', ''); if (note === null) return; }
     if (a === 'reset') { note = prompt(`${uid} 的新密碼（至少 6 個字）：`, ''); if (note === null) return; }
+    if (a === 'role') { note = e.target.dataset.r; if (!confirm(note === 'admin' ? `把 ${uid} 設為管理者？他會看得到成績單、回測，也能管理會員。` : `把 ${uid} 改回一般使用者？`)) return; }
     if (a === 'delete' && !confirm(`確定刪除 ${uid}？對方要重新申請。`)) return;
     const j = await api({ uid, action: a, note }); if (j) { all = j; render(); }
   };
   $('addForm').onsubmit = async e => { e.preventDefault();
-    const j = await api({ action: 'create', uid: $('nUid').value.trim(), name: $('nName').value, password: $('nPw').value });
+    const j = await api({ action: 'create', uid: $('nUid').value.trim(), name: $('nName').value, password: $('nPw').value, role: $('nRole').value });
     if (j) { all = j; filter = 'approved'; render(); $('addForm').reset(); } };
   $('refresh').onclick = load;
   load(); setInterval(load, 60000);

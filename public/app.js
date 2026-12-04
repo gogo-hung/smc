@@ -1039,8 +1039,10 @@ go(location.hash.slice(1)||'home',false);   // 直接打開 #stats 這種網址�
   addEventListener('scroll',()=>{ if(!queued){ queued=true; requestAnimationFrame(apply); } },{passive:true});
 })();
 // ---- 會員：右上角顯示 UID、登出；管理員多一個「會員審核」 ----
-fetch('api/member/me',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{ if(!m) return;
-  $('meBox').hidden=false; $('meName').textContent=m.admin?'管理員':`UID ${m.uid}`; $('btBtn').hidden=!m.admin; if(!m.admin && view==='bt') go('home'); { const h=new Date().getHours(), hi=h<5?'夜深了':h<11?'早安':h<18?'午安':'晚安'; $('heroHi').textContent=m.admin?`${hi}，管理員`:`${hi}${m.name?'，'+m.name:''}`; } $('adminLink').hidden=!m.admin; }).catch(()=>{});
+// 成績單、回測、會員管理只有管理者看得到（超級管理者 admin，或在會員管理設成「管理者」的會員）
+fetch('api/member/me',{cache:'no-store'}).then(async r=>{ const j=await r.json().catch(()=>null); if(!r.ok){ if(j&&j.gate===false) $('statsBtn').hidden=false; return null; } return j; }).then(m=>{ if(!m) return;
+  const sup=m.uid==='admin';
+  $('meBox').hidden=false; $('meName').textContent=sup?'管理員':`UID ${m.uid}${m.admin?'（管理者）':''}`; $('btBtn').hidden=!m.admin; $('statsBtn').hidden=!m.admin; if(!m.admin && (view==='bt'||view==='stats')) go('home'); { const h=new Date().getHours(), hi=h<5?'夜深了':h<11?'早安':h<18?'午安':'晚安'; $('heroHi').textContent=sup?`${hi}，管理員`:`${hi}${m.name?'，'+m.name:''}`; } $('adminLink').hidden=!m.admin; }).catch(()=>{});
 $('logoutBtn').onclick=async()=>{ await fetch('api/member/logout',{method:'POST'}).catch(()=>{}); location.replace('/login'); };
 const c=store.get('smc-calc'); if(c){ $('equity').value=c.eq; $('riskPct').value=c.rp; $('margin').value=c.mg; }
 (async()=>{

@@ -28,15 +28,17 @@ function check(pw, stored) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 const cleanUid = v => String(v ?? '').trim();
-const pub = m => ({ uid: m.uid, name: m.name, status: m.status, at: m.at, approvedAt: m.approvedAt || null, lastLogin: m.lastLogin || null, note: m.note || '' });
+const pub = m => ({ uid: m.uid, name: m.name, status: m.status, at: m.at, approvedAt: m.approvedAt || null, lastLogin: m.lastLogin || null, note: m.note || '', role: m.role === 'admin' ? 'admin' : 'member' });
 
 // 管理者新增會員（直接開通）
-async function create({ uid, name, password }) {
+const ROLES = ['member', 'admin'];   // member＝一般使用者、admin＝管理者（跟超級管理者一樣能看成績單、回測、會員管理）
+async function create({ uid, name, password, role }) {
   await init(); uid = cleanUid(uid); name = String(name || '').trim().slice(0, 40);
   if (!/^\d{6,15}$/.test(uid)) throw err('UID 要是 6～15 位數字');
   if (String(password || '').length < 6) throw err('密碼至少 6 個字');
   if (state.members[uid]) throw err('這個 UID 已經在名單裡', 409);
-  state.members[uid] = { uid, name, pw: hash(password), status: 'approved', at: Date.now(), approvedAt: Date.now() };
+  role = ROLES.includes(role) ? role : 'member';
+  state.members[uid] = { uid, name, pw: hash(password), status: 'approved', role, at: Date.now(), approvedAt: Date.now() };
   await saveM();
   return list();
 }
@@ -72,13 +74,16 @@ function who(token) {
   if (!s || s.exp < Date.now()) return null;
   if (s.uid === 'admin') return { uid: 'admin', name: '管理員', admin: true };
   const m = state.members[s.uid];
-  return m && m.status === 'approved' ? { uid: m.uid, name: m.name } : null;
+  if (!m || m.status !== 'approved') return null;
+  return m.role === 'admin' ? { uid: m.uid, name: m.name, admin: true, role: 'admin' } : { uid: m.uid, name: m.name, role: 'member' };
 }
 
 async function list() { await init(); return Object.values(state.members).sort((a, b) => (b.status === 'pending') - (a.status === 'pending') || b.at - a.at).map(pub); }
-async function act({ uid, action, note }) {
+async function act({ uid, action, note }, by) {
   await init(); uid = cleanUid(uid); const m = state.members[uid];
   if (!m) throw err('找不到這個 UID', 404);
+  if (by && by === uid && action !== 'reset') throw err('不能停用、刪除或改自己的身分');
+  if (action === 'role') { if (!ROLES.includes(note)) throw err('身分只能是 member 或 admin'); m.role = note; await saveM(); return list(); }
   if (action === 'approve') { m.status = 'approved'; m.approvedAt = Date.now(); delete m.note; }
   else if (action === 'reject' || action === 'revoke') {
     m.status = 'rejected'; m.note = String(note || '').slice(0, 80);
