@@ -358,17 +358,17 @@ function renderCal(){
 }
 // ---- 上方按鈕開關面板（一次只開一個） ----
 // ---- 分頁：左側選單每個按鈕一頁（網址 #stats 這種，上一頁可以回去） ----
-const VIEWS={home:['homeBtn','globeModal'],room:['roomBtn',null],analyst:['anBtn','anView'],stats:['statsBtn','statsPane'],journal:['journalBtn','journalPane'],cal:['calBtn','calPane'],bt:['btBtn','btPane'],alerts:['alertsBtn','alertsPane'],risk:['riskBtn','riskPane'],coin:[null,'coinView'],rules:['rulesBtn','rulesPane']};
+const VIEWS={home:['homeBtn','globeModal'],room:['roomBtn',null],track:['trackBtn',null],analyst:['anBtn','anView'],stats:['statsBtn','statsPane'],journal:['journalBtn','journalPane'],cal:['calBtn','calPane'],bt:['btBtn','btPane'],alerts:['alertsBtn','alertsPane'],risk:['riskBtn','riskPane'],coin:[null,'coinView'],rules:['rulesBtn','rulesPane']};
 const PANE2VIEW=Object.fromEntries(Object.entries(VIEWS).filter(([,v])=>v[1]).map(([k,v])=>[v[1],k]));
 const onOpen={coinView:()=>{ if(window.__coin) window.__coin.load(); },alertsPane:()=>{ Feed.seen=Date.now(); store.set('smc-seen',Feed.seen); setTimeout(renderAlerts,1500); }, statsPane:()=>loadStats(), journalPane:()=>loadJournal(), anView:()=>{ renderAnalyst(); loadSent(); }};
 let view='home';
 function go(v,push=true){
   if(v==='globe') v='home';
   let arg=null; if(v&&v.startsWith('coin/')){ arg=decodeURIComponent(v.slice(5)); v='coin'; if(window.__coin) window.__coin.set(arg); }
-  if(!VIEWS[v] || (v==='bt' && $('btBtn').hidden)) v='home'; view=v; document.querySelector('.wrap').dataset.view=v;
+  if(!VIEWS[v] || ((v==='bt'||v==='track'||v==='stats'||v==='journal') && $(VIEWS[v][0]).hidden && meKnown)) v='room'; view=v; document.querySelector('.wrap').dataset.view=v;
   for(const [k,[bt,el]] of Object.entries(VIEWS)){ const on=k===v; if(el) $(el).hidden=!on; const b=$(bt); if(b){ b.removeAttribute('aria-expanded'); if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); } }
   if(typeof Globe!=='undefined'){ if(v==='home') Globe.show(); else Globe.hide(); }
-  const el=VIEWS[v][1]; if(el&&onOpen[el]) onOpen[el](); if(v==='room') requestAnimationFrame(()=>alignSide());
+  const el=VIEWS[v][1]; if(el&&onOpen[el]) onOpen[el](); if(v==='room'||v==='track'){ requestAnimationFrame(()=>alignSide()); try{ renderPositions(); }catch(e){} }
   if(push){ const h=v==='home'?'':'#'+(v==='coin'&&window.__coin?'coin/'+window.__coin.sym:v); if(location.hash!==h) history.pushState(null,'',h||location.pathname); }
   if(v==='coin'){ const rb=$('roomBtn'); if(rb) rb.setAttribute('aria-current','page'); }
   scrollTo({top:0});
@@ -925,19 +925,30 @@ function renderRisk(ps){
     <div class="rk"><span>同方向最多</span><b>${same} 筆</b><i>5 筆以上會提醒、8 筆以上警示</i></div>
     <p class="msg ${lv}">${msg}</p>`;
 }
-function renderPositions(){
-  const ps=DataSource.mode==='live'?(DataSource.positions||[]):[];
-  $('nP').textContent=ps.length; $('posSec').hidden=!ps.length; if(!ps.length) return; renderRisk(ps);
-  $('posN').textContent=`${ps.length} 筆`;
+// 持倉卡（管理員「持倉與看板」看全部；交易室只放還能進場的單＝「現在可以做的單」）
+const posPx=p=>{ const s=DataSource.series[p.sym]; return s&&s.length?s[s.length-1].c:p.entry; };
+function canEnter(p){ const risk=Math.abs(p.entry-p.stop0)||1, px=nowPx(p.sym)||posPx(p), d=p.dir*(px-p.entry)/risk, slR=p.dir*(p.stop-p.entry)/risk;
+  return !p.be && slR<0 && d>-0.5 && d<=0.5; }
+function pcardHTML(p){
   const P=r=>Math.max(0,Math.min(100,(r+1)/4*100));
-  $('posGrid').innerHTML=ps.map(p=>{
-    const s=DataSource.series[p.sym], px=s&&s.length?s[s.length-1].c:p.entry, risk=Math.abs(p.entry-p.stop0)||1, r=p.dir*(px-p.entry)/risk, slR=p.dir*(p.stop-p.entry)/risk, col=r>=0?'var(--long)':'var(--short)';
-    const hrs=p.filledAt?Math.round((Date.now()-p.filledAt)/3600e3):null, age=hrs==null?'':hrs<24?`${hrs} 小時`:`${Math.floor(hrs/24)} 天 ${hrs%24} 小時`;
-    return `<button type="button" class="pcard" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span><span class="tag ${p.model==='signal'?'sig':''}">${p.model==='signal'?'⚡訊號':'📈趨勢'}</span>${p.be?'<span class="chip" style="font-size:11px">已保本</span>':''}</span><span class="r" style="color:${col}">${r>=0?'+':''}${r.toFixed(2)}R</span></span>
+  const px=posPx(p), risk=Math.abs(p.entry-p.stop0)||1, r=p.dir*(px-p.entry)/risk, slR=p.dir*(p.stop-p.entry)/risk, col=r>=0?'var(--long)':'var(--short)';
+  const hrs=p.filledAt?Math.round((Date.now()-p.filledAt)/3600e3):null, age=hrs==null?'':hrs<24?`${hrs} 小時`:`${Math.floor(hrs/24)} 天 ${hrs%24} 小時`;
+  return `<button type="button" class="pcard" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span><span class="tag ${p.model==='signal'?'sig':''}">${p.model==='signal'?'⚡訊號':'📈趨勢'}</span>${p.be?'<span class="chip" style="font-size:11px">已保本</span>':''}</span><span class="r" style="color:${col}">${r>=0?'+':''}${r.toFixed(2)}R</span></span>
       <span class="ptrack" aria-hidden="true"><i class="sl" style="left:${P(slR)}%"></i><i class="tp" style="left:${P(p.model==='signal'?3:1)}%"></i><i class="dot" style="left:${P(r)}%;border-color:${col}"></i></span>
       <span class="ft"><span>止損 ${fp(p.stop)}</span><span>進場 ${fp(p.entry)}</span><span style="color:var(--accent)">${p.model==='signal'?'止盈 '+fp(p.tp):'TP1 '+fp(p.tp1)}</span></span>
-      <span class="ft" style="font-family:var(--f-body)"><span>現價 ${fp(px)}</span><span>${age?'持倉 '+age:''}</span></span>${sizeTxt(p.entry,p.stop0)}${p.be||slR>=0?'<div class="chase mute">止損已移到開倉價以上，錯過的人不建議新進</div>':chase(p.dir,p.entry,risk,nowPx(p.sym)||px,p.model==='signal'?p.tp:null)}</button>`; }).join('');
+      <span class="ft" style="font-family:var(--f-body)"><span>現價 ${fp(px)}</span><span>${age?(view==='track'?'持倉 '+age:'跳出 '+age+'前'):''}</span></span>${sizeTxt(p.entry,p.stop0)}${p.be||slR>=0?'<div class="chase mute">止損已移到開倉價以上，錯過的人不建議新進</div>':chase(p.dir,p.entry,risk,nowPx(p.sym)||px,p.model==='signal'?p.tp:null)}</button>`;
 }
+function renderPositions(){
+  const ps=DataSource.mode==='live'?(DataSource.positions||[]):[], open=ps.filter(canEnter);
+  $('nP').textContent=view==='track'?ps.length:open.length;
+  $('openN').textContent=open.length?`${open.length} 筆`:'';
+  $('openGrid').innerHTML=open.length? open.sort((a,b)=>(b.filledAt||0)-(a.filledAt||0)).map(pcardHTML).join('')
+    : `<div class="open-empty">目前沒有可以做的單。<br>策略跳出新單時會出現在這裡，也會推到 Discord。</div>`;
+  $('posSec').hidden=!ps.length; if(!ps.length) return; renderRisk(ps);
+  $('posN').textContent=`${ps.length} 筆`;
+  $('posGrid').innerHTML=ps.map(pcardHTML).join('');
+}
+$('openGrid').addEventListener('click',e=>{ const b=e.target.closest('.pcard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
 $('posGrid').addEventListener('click',e=>{ const b=e.target.closest('.pcard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
 function renderToday(){
   const box=$('todayBox'); if(!Cal.ok){ box.innerHTML='<p class="muted">數據日曆暫時抓不到</p>'; return; }
@@ -1026,10 +1037,13 @@ go(location.hash.slice(1)||'home',false);   // 直接打開 #stats 這種網址�
   addEventListener('scroll',()=>{ if(!queued){ queued=true; requestAnimationFrame(apply); } },{passive:true});
 })();
 // ---- 會員：右上角顯示 UID、登出；管理員多一個「會員審核」 ----
-// 成績單、回測、會員管理只有管理者看得到（超級管理者 admin，或在會員管理設成「管理者」的會員）
-fetch('api/member/me',{cache:'no-store'}).then(async r=>{ const j=await r.json().catch(()=>null); if(!r.ok){ if(j&&j.gate===false) $('statsBtn').hidden=false; return null; } return j; }).then(m=>{ if(!m) return;
+// 管理員功能（成績單、回測、持倉與看板、交易紀錄、會員管理）都在左側「管理員」區，只有管理者看得到
+var meKnown=false;
+function showAdmin(on){ for(const id of ['admSec','trackBtn','statsBtn','btBtn','journalBtn','adminLink']) $(id).hidden=!on;
+  if(!on && ['bt','stats','track','journal'].includes(view)) go('room'); }
+fetch('api/member/me',{cache:'no-store'}).then(async r=>{ const j=await r.json().catch(()=>null); if(!r.ok){ if(j&&j.gate===false){ showAdmin(true); $('adminLink').hidden=true; } return null; } return j; }).then(m=>{ meKnown=true; if(!m) return;
   const sup=m.uid==='admin';
-  $('meBox').hidden=false; $('meName').textContent=sup?'管理員':`UID ${m.uid}${m.admin?'（管理者）':''}`; $('btBtn').hidden=!m.admin; $('statsBtn').hidden=!m.admin; if(!m.admin && (view==='bt'||view==='stats')) go('home'); { const h=new Date().getHours(), hi=h<5?'夜深了':h<11?'早安':h<18?'午安':'晚安'; $('heroHi').textContent=sup?`${hi}，管理員`:`${hi}${m.name?'，'+m.name:''}`; } $('adminLink').hidden=!m.admin; }).catch(()=>{});
+  $('meBox').hidden=false; $('meName').textContent=sup?'管理員':`UID ${m.uid}${m.admin?'（管理者）':''}`; showAdmin(!!m.admin); { const h=new Date().getHours(), hi=h<5?'夜深了':h<11?'早安':h<18?'午安':'晚安'; $('heroHi').textContent=sup?`${hi}，管理員`:`${hi}${m.name?'，'+m.name:''}`; } }).catch(()=>{ meKnown=true; });
 $('logoutBtn').onclick=async()=>{ await fetch('api/member/logout',{method:'POST'}).catch(()=>{}); location.replace('/login'); };
 const c=store.get('smc-calc'); if(c){ $('equity').value=c.eq; $('riskPct').value=c.rp; $('margin').value=c.mg; }
 (async()=>{
