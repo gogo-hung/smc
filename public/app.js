@@ -827,32 +827,19 @@ const sentGo=i=>{ Sent.i=(i+SENT.length)%SENT.length; store.set('smc-sent-i2',Se
 $('sentPrev').onclick=()=>sentGo(Sent.i-1); $('sentNext').onclick=()=>sentGo(Sent.i+1);
 $('sentDots').addEventListener('click',e=>{ const i=e.target.dataset&&e.target.dataset.i; if(i!=null) sentGo(+i); });
 async function loadSent(){ try{ const r=await fetch('api/sentiment',{cache:'no-store'}); if(!r.ok) return; Sent.d=await r.json(); $('sentPane').hidden=false; renderSent(); renderAnalyst(); }catch(e){} }
-// ---- 總覽：歡迎卡、分析師、情緒小卡、持倉卡、右欄 ----
+// ---- 總覽：歡迎卡、分析師、持倉卡、右欄（情緒數字只放右下角的情緒卡）----
 function updateHero(){
   const a=Sent.d&&Sent.d.analyst, v=$('hVerdict');
   if(a){ const col=a.dir>0?'var(--long)':a.dir<0?'var(--short)':'var(--accent)'; v.textContent=a.verdict; v.style.color=col;
     $('hScore').textContent=`總分 ${a.score>0?'+':''}${a.score}（趨勢 ${a.trend>0?'+':''}${a.trend}｜情緒 ${a.mood>0?'+':''}${a.mood}）`;
     $('hKnot').style.left=`${(a.score+a.max)/(2*a.max)*100}%`; }
-  renderMinis(); renderPositions(); renderDone(); if(typeof Globe!=='undefined') Globe.refresh(); alignSide(); if(window.__desk) window.__desk.render();
+  renderPositions(); renderDone(); if(typeof Globe!=='undefined') Globe.refresh(); alignSide(); if(window.__desk) window.__desk.render();
 }
-// 右欄的分析師卡片跟左邊「數字卡＋情緒小卡」一樣高，兩欄上下對齊
-function alignSide(){ const g=$('greetAn'), k=document.querySelector('.kpis'), m=$('minis'); if(!g||!k||!m) return;
+// 右欄的分析師卡片至少跟左邊數字卡一樣高，兩欄上緣對齊
+function alignSide(){ const g=$('greetAn'), k=document.querySelector('.kpis'); if(!g||!k) return;
   if(innerWidth<1100 || !k.offsetParent){ g.style.minHeight=''; return; }
-  g.style.minHeight=Math.max(0,m.getBoundingClientRect().bottom-k.getBoundingClientRect().top)+'px'; }
+  g.style.minHeight=Math.max(0,k.getBoundingClientRect().bottom-k.getBoundingClientRect().top)+'px'; }
 addEventListener('resize',alignSide);
-function renderMinis(){
-  const d=Sent.d; if(!d){ $('minis').innerHTML=''; return; }
-  const sg=v=>v>0?'+':'', items=[
-    [0,'平均 RSI', d.rsi&&Math.round(d.rsi.now), d.rsi&&d.rsi.label, d.rsi&&(d.rsi.now<45?'var(--short)':d.rsi.now>55?'var(--long)':'var(--accent)')],
-    [1,'恐懼貪婪', d.fng&&d.fng.now, d.fng&&d.fng.label, d.fng&&(d.fng.now<46?'var(--short)':d.fng.now>54?'var(--long)':'var(--accent)')],
-    [2,'整體市場', d.breadth&&d.breadth.pct+'%', d.breadth&&`${d.breadth.up} 漲／${d.breadth.down} 跌`, d.breadth&&(d.breadth.pct>=60?'var(--long)':d.breadth.pct<=40?'var(--short)':'var(--accent)')],
-    [3,'BTC 多空比', d.ls&&d.ls.global.ratio, d.ls&&`散戶${d.ls.global.label}`, d.ls&&(d.ls.global.long>=60?'var(--short)':'var(--fg)')],
-    [6,'資金費率', d.funding&&d.funding.avg!=null&&`${sg(d.funding.avg)}${d.funding.avg.toFixed(3)}%`, d.funding&&d.funding.label, 'var(--accent)'],
-    [5,'穩定幣 7 天', d.stable&&`${sg(d.stable.chg7)}${d.stable.chg7}%`, d.stable&&d.stable.label, d.stable&&(d.stable.chg7>0.5?'var(--long)':d.stable.chg7<-0.5?'var(--short)':'var(--accent)')],
-  ];
-  $('minis').innerHTML=items.map(([i,k,v,sub,col])=>`<button type="button" class="mcard" data-i="${i}" title="在右邊情緒卡看詳細"><span class="k">${k}</span><b style="color:${col||'var(--fg)'}">${v??'—'}</b><span class="s">${esc(sub||'資料準備中')}</span></button>`).join('');
-}
-$('minis').addEventListener('click',e=>{ const b=e.target.closest('.mcard'); if(!b) return; sentGo(+b.dataset.i); $('sentPane').scrollIntoView({behavior:'smooth',block:'nearest'}); });
 // 🔍 其他幣觀察：前 60 名以外，趨勢策略剛觸發（4H 收盤 8 小時內，sigT＝收盤時間）或訊號策略剛翻向
 function othersOf(j){
   const out=[], now=Date.now();
