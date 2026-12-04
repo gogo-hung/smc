@@ -22,7 +22,7 @@
 ### ⚡ 訊號策略（策略②，短線，`src/signal.js`）
 - 4H 順勢（EMA50/EMA200＋收盤在 EMA50 同側）＋ 1H Supertrend(14,3) 翻到順勢方向 → 1H 收盤後市價進場（收盤 1 小時內才建單）
 - 止損 = Supertrend 線外（距離至少 0.5×1H ATR，超過 4×ATR 不做）；止盈 3R；價格走到止盈 60%（＋1.8R）那根收完，止損移到開倉價＋來回手續費；不限持倉時間
-- 全部幣同時最多 5 筆（跟趨勢策略分開算）；同一幣一次一筆
+- 訊號一律推播、建單（會員自己挑要做哪筆）；同時持倉超過 5 筆的標 `extra`：照樣追蹤、推後續，但不列入成績單／實盤表現／週報／帳本（回測是同時 5 筆，只算前 5 筆才能跟回測比）；同一幣一次一筆
 - 回測（`research` 的 `tools/robust2.js`，市價 0.05%＋資金費率）：2025/1～2026/11 +76R、回撤 −38R；樣本外 2020～2021 +50R、回撤 −29R；平均每筆約 +0.08～0.1R
 - 指標照抄 `research` 的 `tools/intraday.js`（EMA 從第一根起算、Wilder ATR），改規則時兩邊要一致；看板狀態由伺服器算（`scanner.state.signal` → `/api/market` 的 `signal`），前端不用載入 signal.js
 
@@ -72,7 +72,7 @@ TP2: 移動止損出場（…）
 
 ## 開發
 - `npm start` 本機跑（需要 `.env`：`DISCORD_WEBHOOK_URL`、`ADMIN_TOKEN`、`UPSTASH_REDIS_REST_URL`、`UPSTASH_REDIS_REST_TOKEN`，對照 Render 的 Environment）
-- `npm test`：`test/mock-test.js`（假 BingX 跑完整流程，`MEMBER_GATE=off`）＋ `test/trend-test.js`（趨勢策略建單→保本→移動止損→出場）＋ `test/signal-test.js`（訊號策略建單→同時 5 筆上限→保本→止盈／止損→實盤表現／帳本／週報／燈號推播）＋ `test/news-test.js`（RSS／Atom 解析、合併去重）＋ `test/coin-test.js`（幣種清單、分析打分、冷門幣當場抓 K 線、快取、404）＋ `test/member-test.js`（管理者新增→登入→門禁→停用／重設密碼）。改完一定要跑。
+- `npm test`：`test/mock-test.js`（假 BingX 跑完整流程，`MEMBER_GATE=off`）＋ `test/trend-test.js`（趨勢策略建單→保本→移動止損→出場）＋ `test/signal-test.js`（訊號策略建單→超過 5 筆標 extra 照推→保本→止盈／止損→實盤表現／帳本／週報／燈號推播）＋ `test/news-test.js`（RSS／Atom 解析、合併去重）＋ `test/coin-test.js`（幣種清單、分析打分、冷門幣當場抓 K 線、快取、404）＋ `test/member-test.js`（管理者新增→登入→門禁→停用／重設密碼）。改完一定要跑。
 - 改策略規則前先在 `research` 分支回測，兩年（2025、2026）都要賺、回撤要用「同時持倉」的方式看，才上線。
 
 ## 研究結論（避免重做）

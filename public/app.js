@@ -863,7 +863,7 @@ function renderSig(){
   const view=all.filter(a=>a.state==='trigger'&&!posSyms.has(a.sym)).sort((a,b)=>a.sym.localeCompare(b.sym));
   $('bgS').textContent=`背景監控 ${all.length} 個・${all.filter(a=>a.state==='watch').length} 個在等翻向`;
   const trig=new Set(view.map(a=>a.sym)); if(prevSig){ [...trig].filter(x=>!prevSig.has(x)).forEach(x=>{ const a=view.find(y=>y.sym===x); showToast(`⚡ ${x} ${a.trend>0?'做多':'做空'}：1H Supertrend 翻向`); }); } prevSig=trig;
-  $('sigRule').textContent=`止盈 3R・賺到 1.8R 止損移到開倉價・同時最多 5 筆（目前 ${pos.length}/5）・不限持倉時間`;
+  $('sigRule').textContent=`止盈 3R・賺到 1.8R 止損移到開倉價・訊號全部推播（目前持倉 ${pos.length} 筆，成績單只算同時 5 筆）・不限持倉時間`;
   const Rtxt=v=>`<b style="color:${v>=0?'var(--long)':'var(--short)'}">${v>=0?'+':''}${v.toFixed(2)}R</b>`;
   $('sigRows').innerHTML=view.map(a=>{ const p=pos.find(x=>x.sym===a.sym), d=p?p.dir:a.trend, ser=DataSource.series[a.sym]||[], last=ser.length?ser[ser.length-1].c:a.close;
     const kind=p?'pos':a.state, cls={pos:'trigger',trigger:'trigger',watch:'watch',running:'',idle:'idle'}[kind];

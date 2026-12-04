@@ -30,13 +30,16 @@ const to4h = h1 => { const m = new Map(); for (const b of h1) { const k = Math.f
   assert.strictEqual(a.sig, 1, '上漲趨勢中應該是做多訊號');
   assert(a.risk > 0, '要算出止損距離');
 
-  // 1. 建單＋推送；6 個幣同時翻向 → 第 6 個因為同時最多 5 筆而跳過
+  // 1. 建單＋推送；6 個幣同時翻向 → 6 筆都推，第 6 筆標 extra（不列入成績單）
   const realNow = Date.now; Date.now = () => closeT + 60e3;
   const market = {}; for (const s of ['A', 'B', 'C', 'D', 'E', 'F']) market[s] = { sym: s, ltf: h1, htf: h4, price: h1[cut].c };
   await tracker.onScan([], market, { trend: false, signal: true });
-  const open = tracker.state.signals.filter(x => x.model === 'signal' && x.status === 'filled');
-  assert.strictEqual(open.length, 5, `同時最多 5 筆（目前 ${open.length}）`);
-  assert(tracker.state.signals.some(x => x.model === 'signal' && x.status === 'skipped'), '第 6 筆要跳過');
+  const open = tracker.state.signals.filter(x => x.model === 'signal' && x.status === 'filled' && !x.extra);
+  assert.strictEqual(open.length, 5, `成績單只算同時 5 筆（目前 ${open.length}）`);
+  const ex = tracker.state.signals.filter(x => x.model === 'signal' && x.extra);
+  assert.strictEqual(ex.length, 1, '第 6 筆標 extra'); assert.strictEqual(ex[0].status, 'filled', 'extra 照樣追蹤');
+  assert(pushed.includes(`⚡訊號策略｜${ex[0].sym}USDT　多`), '第 6 筆也要推播');
+  assert.strictEqual(tracker.perf().models.signal.open, 5, '實盤表現的持倉不算 extra');
   const s = open[0], entry = h1[cut].c;
   assert(Math.abs(s.stop - (entry - a.risk)) < 1e-9, '止損＝進場 − 止損距離');
   assert(Math.abs(s.tp - (entry + 3 * a.risk)) < 1e-9, '止盈＝3R');

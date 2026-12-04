@@ -209,11 +209,11 @@ async function watchdog(now = Date.now()) {
   const wk = now - 7 * 24 * 3600e3;
   const lines = [];
   for (const m of ['trend', 'signal']) {
-    const x = P.models[m], list = state.signals.filter(s => s.model === m && ['win', 'loss', 'be'].includes(s.status) && s.closedAt >= wk);
+    const x = P.models[m], list = state.signals.filter(s => s.model === m && !s.extra && ['win', 'loss', 'be'].includes(s.status) && s.closedAt >= wk);
     const net = list.reduce((a, s) => a + s.R - costR(s), 0), w = list.filter(s => s.R - costR(s) > 0).length;
     lines.push(`${m === 'signal' ? '⚡' : '📈'} ${x.bench.name}：上週 ${list.length} 筆、${net >= 0 ? '+' : ''}${net.toFixed(2)}R${list.length ? `、勝率 ${Math.round(w / list.length * 100)}%` : ''}｜累計 ${x.net > 0 ? '+' : ''}${x.net}R（${x.n} 筆）、目前回撤 ${x.curDD}R、持倉 ${x.open} 筆｜${LAMP_ZH[x.lamp]}`);
   }
-  const all = state.signals.filter(s => (s.model === 'trend' || s.model === 'signal') && ['win', 'loss', 'be'].includes(s.status) && s.closedAt >= wk);
+  const all = state.signals.filter(s => (s.model === 'trend' || s.model === 'signal') && !s.extra && ['win', 'loss', 'be'].includes(s.status) && s.closedAt >= wk);
   const best = all.slice().sort((a, b) => b.R - a.R)[0];
   if (best && best.R > 0) lines.push(`本週最佳：${best.sym} ${side(best.dir)} +${best.R}R`);
   lines.push('數字已扣來回手續費和資金費率；至少 30 筆才看得出策略跟回測差多少。', DISCLAIMER);
@@ -301,9 +301,9 @@ async function onSignal(market) {
     if (state.signals.some(s => s.sym === sym && s.model === 'signal' && isOpen(s))) continue;   // 同一幣一次一筆
     const entry = isFinite(m.price) ? m.price : a.close, o = SIGNAL.open(a.sig, entry, a.risk);
     const sig = { k, sym, model: 'signal', ...o, target: o.tp, rr: SIGNAL.P.rr, createdAt: a.sigT, filledAt: a.sigT, checkedT: a.sigT, status: 'filled' };
-    const nOpen = state.signals.filter(s => s.model === 'signal' && isOpen(s)).length;
-    if (nOpen >= SIGNAL.P.maxOpen) { Object.assign(sig, { status: 'skipped', closedAt: now }); state.signals.push(sig); changed = true;
-      await emit('result', `⏸ 訊號策略 ${sym}/USDT ${side(o.dir)}：已有 ${nOpen} 筆持倉，這筆不做`, [`訊號策略同時最多 ${SIGNAL.P.maxOpen} 筆`], { sym, quiet: true }); continue; }
+    // 訊號一律推播（會員自己挑要做哪筆）；超過同時 5 筆的標 extra：照樣追蹤、推後續，但不列入成績單／實盤表現（回測是同時 5 筆，這樣才能跟回測比）
+    const nOpen = state.signals.filter(s => s.model === 'signal' && isOpen(s) && !s.extra).length;
+    if (nOpen >= SIGNAL.P.maxOpen) sig.extra = true;
     state.signals.push(sig); changed = true;
     await emit('signal', sHead(sym, o.dir), [
       `進場: ${fp(entry)}`,
@@ -350,7 +350,7 @@ function costR(s) {
   return (2 * COST.fee * s.entry + COST.fund * (holdH / 8) * s.entry) / risk;
 }
 function perf() {
-  const done = state.signals.filter(s => (s.model === 'trend' || s.model === 'signal') && ['win', 'loss', 'be'].includes(s.status) && s.closedAt).sort((a, b) => a.closedAt - b.closedAt);
+  const done = state.signals.filter(s => (s.model === 'trend' || s.model === 'signal') && !s.extra && ['win', 'loss', 'be'].includes(s.status) && s.closedAt).sort((a, b) => a.closedAt - b.closedAt);
   const one = list => {
     let cum = 0, peak = 0, maxDD = 0, streak = 0, maxStreak = 0, win = 0, loss = 0, hold = 0, gross = 0, cost = 0; const curve = [];
     for (const s of list) { const c = costR(s), net = s.R - c; gross += s.R; cost += c; cum += net; peak = Math.max(peak, cum); maxDD = Math.min(maxDD, cum - peak);
@@ -364,7 +364,7 @@ function perf() {
   const out = { cost: COST, models: {} };
   for (const m of ['trend', 'signal']) {
     const x = one(done.filter(s => s.model === m)), b = BENCH[m];
-    x.bench = b; x.open = state.signals.filter(s => s.model === m && s.status === 'filled').length;
+    x.bench = b; x.open = state.signals.filter(s => s.model === m && !s.extra && s.status === 'filled').length;
     x.lamp = x.maxDD <= b.stop ? 'red' : x.n < 30 ? 'grey' : x.exp < 0 ? 'yellow' : 'green';
     x.lampTxt = { red: `回撤 ${x.maxDD}R 已超過停用線 ${b.stop}R，建議暫停這個策略並檢查`, grey: `樣本不足（${x.n}/30 筆），還不能下結論`, yellow: `扣成本後每筆期望值為負（回測是 +${b.exp}R），持續觀察`, green: '表現在回測預期範圍內' }[x.lamp];
     out.models[m] = x;
@@ -375,14 +375,14 @@ function perf() {
 
 // 公開帳本：只有已結束的單（不含持倉中，不洩漏還能進場的訊號），給每天自動備份到 GitHub 用
 function ledger() {
-  return state.signals.filter(s => (s.model === 'trend' || s.model === 'signal') && ['win', 'loss', 'be'].includes(s.status) && s.closedAt)
+  return state.signals.filter(s => (s.model === 'trend' || s.model === 'signal') && !s.extra && ['win', 'loss', 'be'].includes(s.status) && s.closedAt)
     .sort((a, b) => a.closedAt - b.closedAt)
     .map(s => ({ k: s.k, model: s.model, sym: s.sym, dir: s.dir, entry: s.entry, stop0: s.stop0 ?? null, tp: s.tp ?? s.tp1 ?? null, exit: s.exit ?? null, R: s.R, netR: +(s.R - costR(s)).toFixed(3), status: s.status,
       signalAt: new Date(s.createdAt).toISOString(), filledAt: new Date(s.filledAt || s.createdAt).toISOString(), closedAt: new Date(s.closedAt).toISOString() }));
 }
 
 function stats(all = false) {
-  const done = state.signals.filter(s => ['win', 'loss', 'be', 'tp1'].includes(s.status));
+  const done = state.signals.filter(s => !s.extra && ['win', 'loss', 'be', 'tp1'].includes(s.status));
   const byModel = (() => { const m = {}; for (const s of done) { const g = s.model === 'trend' ? '趨勢策略' : s.model === 'signal' ? '訊號策略' : 'SMC'; (m[g] ||= []).push(s); } return Object.entries(m).map(([g, a]) => ({ g, n: a.length, winRate: a.filter(s => s.R > 0).length / a.length, R: +a.reduce((x, s) => x + s.R, 0).toFixed(2) })); })();
   const wins = done.filter(s => s.R > 0);
   const sumR = a => +a.reduce((x, s) => x + s.R, 0).toFixed(2);
