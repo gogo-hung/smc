@@ -208,9 +208,12 @@ function renderDetail(){
   const r=results.find(x=>x.sym===selected); if(!r) return;
   $('dName').innerHTML=`${r.sym}<span class="muted" style="font-size:14px">/USDT</span>`;
   document.querySelector('[data-tf="ltf"]').textContent='1H'; document.querySelector('[data-tf="htf"]').textContent='4H';
-  $('dSub').textContent=`現價 ${fp(r.last)} · ${{pos:`持倉中（${r.dir>0?'多':'空'}），目前 ${r.R>=0?'+':''}${(r.R||0).toFixed(2)}R`,sig:`4H 剛觸發${r.dir>0?'做多':'做空'}`,wait:`4H ${r.trend>0?'多頭':'空頭'}，等 MACD ${r.trend>0?'金叉':'死叉'}＋爆量`,running:`4H ${r.trend>0?'多頭':'空頭'}，MACD 已經順勢（這段錯過，等下一次）`}[r.kind]||'4H 沒有明確趨勢（EMA50 / 200 不同向）'}`;
-  const lv=r.entry? [['進場',r.entry],['止損',r.stop],['TP1（1R）',r.target],...(r.kind==='pos'?[['目前 R',r.R]]:[])] : [['4H ATR',r.atr],['2 ATR 止損距離',2*r.atr]];
-  $('levels').innerHTML=lv.map(([k,v])=>`<div class="lv"><div class="label">${k}</div><div class="x">${k==='目前 R'?`${v>=0?'+':''}${v.toFixed(2)}R`:fp(v)}</div></div>`).join('');
+  const ser=r.ltf||[], chg=ser.length>24?(r.last/ser[ser.length-25].c-1)*100:null;
+  $('dPx').innerHTML=`${fp(r.last)}${chg==null?'':` <span style="font-size:13px;color:${chg>=0?'var(--long)':'var(--short)'}">${chg>=0?'+':''}${chg.toFixed(2)}% 24h</span>`}`;
+  const ST={pos:['持倉中',`${r.dir>0?'多單':'空單'}進行中，目前 ${r.R>=0?'+':''}${(r.R||0).toFixed(2)}R`],sig:['剛觸發',`4H 剛觸發${r.dir>0?'做多':'做空'}訊號`],wait:['等待中',`4H ${r.trend>0?'多頭':'空頭'}，等 MACD ${r.trend>0?'金叉':'死叉'}＋爆量`],running:['順勢中',`4H ${r.trend>0?'多頭':'空頭'}，MACD 已經順勢（這段錯過，等下一次）`]}[r.kind]||['無趨勢','4H 沒有明確趨勢（EMA50 / 200 不同向）'];
+  $('dSub').className='d-status k-'+(r.kind||'idle'); $('dSub').innerHTML=`<span class="pill">${ST[0]}</span><span>${ST[1]}</span>`;
+  const lv=r.entry? [['進場',r.entry,'e'],['止損',r.stop,'s'],['TP1（1R）',r.target,'t'],...(r.kind==='pos'?[['目前 R',r.R,'']]:[])] : [['4H ATR',r.atr,''],['2 ATR 止損距離',2*r.atr,'s']];
+  $('levels').innerHTML=lv.map(([k,v,c])=>`<div class="lv ${c}"><div class="label">${k}</div><div class="x">${k==='目前 R'?`${v>=0?'+':''}${v.toFixed(2)}R`:fp(v)}</div></div>`).join('');
   const n=r.htf.length-1, I=r.I, D=r.trend>0;
   const val={
     trend: r.trend? `EMA50 ${fp(I.e50[n])} ${D?'>':'<'} EMA200 ${fp(I.e200[n])}，收盤在 EMA50 ${D?'上方':'下方'}` : `EMA50 ${fp(I.e50[n])}、EMA200 ${fp(I.e200[n])}，收盤 ${fp(I.c[n])}：方向不一致`,
@@ -220,6 +223,7 @@ function renderDetail(){
   $('dFlags').hidden=true; $('qualBox').hidden=true;
   $('checks').innerHTML=TSTAGES.map(([k,nm])=>`<li><span class="k"><span class="mark ${r.st[k]?'y':'n'}">${r.st[k]?'✓':'·'}</span>${nm}</span><span class="v mono">${val[k]}</span></li>`).join('')
     + `<li><span class="k"><span class="mark n">·</span>出場規則</span><span class="v">止損 2 倍 ATR；1H 結構延續且賺 0.5R 移保本；最高價回落 3 倍 ATR 出場</span></li>`;
+  $('dProg').textContent=`${TSTAGES.filter(([k])=>r.st[k]).length}/${TSTAGES.length} 條件`;
   calc(); draw();
 }
 

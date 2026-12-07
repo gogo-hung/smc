@@ -287,7 +287,30 @@ td.num,th.num{text-align:right}
 .card .tags{display:flex;gap:4px;flex-wrap:wrap}
 .card .tags span{font-size:10.5px;font-weight:700;color:var(--watch);border:1px solid color-mix(in srgb,var(--watch) 50%,transparent);border-radius:4px;padding:0 5px}
 /* detail popup */
-#detailModal .modal-card{width:min(560px,100%);max-height:calc(100% - 8px)}
+/* 幣種詳情（重新設計）：桌機左圖右資訊兩欄，手機上下疊 */
+#detailModal .modal-card{width:min(920px,100%);max-height:calc(100% - 8px);overflow-x:hidden}
+.d-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:18px!important}
+.d-left,.d-right{display:grid;gap:12px;min-width:0}
+@media (max-width:820px){.d-grid{grid-template-columns:minmax(0,1fr)}}
+.d-id{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.d-px{font-size:18px;font-weight:600}
+.d-status{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.5;background:var(--raise);border-left:4px solid var(--muted)}
+.d-status .pill{flex:none;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--muted);color:var(--bg)}
+.d-status.k-sig,.d-status.k-pos{border-left-color:var(--accent)} .d-status.k-sig .pill,.d-status.k-pos .pill{background:var(--accent)}
+.d-status.k-wait{border-left-color:var(--watch)} .d-status.k-wait .pill{background:var(--watch)}
+.d-box{background:var(--raise);border-radius:10px;padding:12px 14px;min-width:0}
+.d-box h3{display:flex;justify-content:space-between;align-items:center}
+.d-prog{font-family:var(--f-mono);font-size:12px;color:var(--fg);letter-spacing:0}
+#detailModal canvas{height:320px}
+#detailModal .checklist li{flex-direction:column;gap:2px;border-bottom:1px solid var(--line)}
+#detailModal .checklist li:last-child{border-bottom:0}
+#detailModal .checklist li .v{text-align:left;padding-left:26px;overflow-wrap:anywhere;line-height:1.5}
+#detailModal .levels{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+#detailModal .lv{border-top:3px solid var(--line);padding:8px 10px 9px}
+#detailModal .lv.e{border-top-color:var(--fg)} #detailModal .lv.s{border-top-color:var(--short)} #detailModal .lv.t{border-top-color:var(--long)}
+#detailModal .lv .x{font-size:15px;font-weight:600}
+#detailModal .gate{background:var(--raise);border:0;border-radius:10px;padding:12px 14px}
+#detailModal .d-actions .btn{flex:1}
 #detailModal .pane > h2{position:sticky;top:0;background:var(--surface);z-index:1}
 .pane > h2 .x{border:0;background:transparent;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;padding:0 4px}
 .pane > h2 .x:hover{color:var(--fg)}
@@ -1044,39 +1067,40 @@ h3{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-we
 <div class="modal" id="detailModal" hidden role="dialog" aria-modal="true" aria-labelledby="detT">
   <section class="pane detail modal-card" aria-labelledby="detT">
       <h2 id="detT">幣種詳情<button class="x" type="button" id="detailClose" aria-label="關閉">×</button></h2>
-      <div class="body">
-        <div class="d-head">
-          <div><div class="name" id="dName">—</div><div class="muted mono" id="dSub"></div></div>
-          <div class="tabs" role="group" aria-label="時框">
-            <button class="seg" type="button" data-tf="ltf" aria-pressed="false">1H</button>
-            <button class="seg" type="button" data-tf="htf" aria-pressed="true">4H</button>
+      <div class="body d-grid">
+        <div class="d-left">
+          <div class="d-head">
+            <div class="d-id"><div class="name" id="dName">—</div><div class="d-px mono" id="dPx"></div></div>
+            <div class="tabs" role="group" aria-label="時框">
+              <button class="seg" type="button" data-tf="ltf" aria-pressed="false">1H</button>
+              <button class="seg" type="button" data-tf="htf" aria-pressed="true">4H</button>
+            </div>
           </div>
+          <div class="d-status" id="dSub"></div>
+          <canvas id="chart" aria-label="K 線圖，標示 EMA50、EMA200、MACD 與進出場位"></canvas>
+          <div class="levels" id="levels"></div>
+          <div class="flags" id="dFlags" hidden></div>
         </div>
-        <canvas id="chart" aria-label="K 線圖，標示斐波、EMA50、OB、進場型態與進出場位"></canvas>
-
-        <div class="levels" id="levels"></div>
-        <div class="flags" id="dFlags" hidden></div>
-        <div class="d-actions"><button class="btn" type="button" id="logTradeBtn">記一筆交易</button><button class="btn" type="button" id="postBtn">產生貼文圖卡</button></div>
-
-        <div class="qual" id="qualBox" hidden></div>
-        <div><h3>策略條件（4H）</h3><ul class="checklist" id="checks"></ul></div>
-
-        <div>
-          <h3>倉位計算（由止損距離推槓桿）</h3>
-          <div class="calc">
-            <div class="fld"><label class="label" for="equity">帳戶 USDT</label><input type="number" id="equity" value="1000" min="0"></div>
-            <div class="fld"><label class="label" for="riskPct">單筆風險 %</label><input type="number" id="riskPct" value="1" step="0.25" min="0"></div>
-            <div class="fld"><label class="label" for="margin">本筆保證金</label><input type="number" id="margin" value="100" min="1"></div>
+        <div class="d-right">
+          <div class="qual" id="qualBox" hidden></div>
+          <div class="d-box"><h3>策略條件（4H）<span class="d-prog" id="dProg"></span></h3><ul class="checklist" id="checks"></ul></div>
+          <div class="d-box">
+            <h3>倉位計算</h3>
+            <div class="calc">
+              <div class="fld"><label class="label" for="equity">帳戶 USDT</label><input type="number" id="equity" value="1000" min="0"></div>
+              <div class="fld"><label class="label" for="riskPct">單筆風險 %</label><input type="number" id="riskPct" value="1" step="0.25" min="0"></div>
+              <div class="fld"><label class="label" for="margin">保證金</label><input type="number" id="margin" value="100" min="1"></div>
+            </div>
+            <div class="out" id="calcOut" style="margin-top:10px"></div>
           </div>
-          <div class="out" id="calcOut" style="margin-top:10px"></div>
-        </div>
-
-        <div class="gate">
+          <div class="gate">
           <h3 style="margin:0">下單前自檢</h3>
           <label class="chk"><input type="checkbox" id="g1"> 這筆是訊號觸發，不是情緒或想發內容</label>
           <label class="chk"><input type="checkbox" id="g2"> 今天沒有連續虧損兩筆</label>
           <div class="verdict stop" id="verdict">兩項都確認前，先不要下單</div>
           <div class="cal-warn" id="calWarn" hidden></div>
+        </div>
+          <div class="d-actions"><button class="btn" type="button" id="logTradeBtn">記一筆交易</button><button class="btn" type="button" id="postBtn">產生貼文圖卡</button></div>
         </div>
       </div>
     </section>
