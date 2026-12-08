@@ -892,7 +892,9 @@ document.addEventListener('click',e=>{ const b=e.target.closest('#othRows button
 var sigF="trigger", prevSig=null;
 // 👀 值得觀察幣種＝訊號策略「4H 順勢、等 1H Supertrend 翻向」的幣（前 60 名），依離翻向的距離排序，多空各最多 6 個
 function renderWatch(){
-  const w=(DataSource.signal||[]).filter(a=>a.state==='watch'&&!a.watchOnly&&a.trend).sort((a,b)=>(a.dist??99)-(b.dist??99));
+  const all0=(DataSource.signal||[]).filter(a=>!a.watchOnly), w=all0.filter(a=>a.state==='watch'&&a.trend).sort((a,b)=>(a.dist??99)-(b.dist??99));
+  const loading=!all0.length, nT=all0.filter(a=>a.trend).length, nRun=all0.filter(a=>a.state==='running').length;
+  const empty=loading?'資料載入中…（網站剛更新或重啟時約 1～3 分鐘，好了會自動出現）':'目前沒有正在回檔／反彈的幣';
   const chg1h=sym=>{ const s=DataSource.series[sym]; if(!s||s.length<2) return null; const px=nowPx(sym)||s[s.length-1].c; return (px/s[s.length-2].c-1)*100; };
   const rdy=dist=>{ const n=dist==null?0:Math.max(1,Math.min(10,Math.round(10-dist*2.25))); return n; };   // 0 ATR＝10 格、4 ATR＝1 格
   const row=(a,i)=>{ const n=rdy(a.dist), c=chg1h(a.sym), rk=i<3?`r${i+1}`:'rn';
@@ -902,10 +904,10 @@ function renderWatch(){
   const col=(d,c,t,sub)=>{ const all=w.filter(a=>a.trend===d), xs=all.slice(0,6);
     return `<div class="wl-col ${c}"><div class="wl-hd"><b>${t}</b><span>${all.length} 個在等</span></div><div class="wl-sub">${sub}</div>
       <div class="wl-th"><span></span><span>幣種</span><span>價格</span><span>就緒度</span><span>1H 漲跌</span></div>
-      ${xs.length?xs.map(row).join(''):'<div class="wl-none">目前沒有符合的幣</div>'}</div>`; };
+      ${xs.length?xs.map(row).join(''):`<div class="wl-none">${empty}</div>`}</div>`; };
   $('watchN').textContent=w.length?`${w.length} 個`:'';
   $('watchList').innerHTML=col(1,'L','▲ 等做多','4H 多頭・正在回檔')+col(-1,'S','▼ 等做空','4H 空頭・正在反彈')
-    +`<div class="wl-ft" style="grid-column:1/-1">資料 ${DataSource.updatedAt?hhmm(new Date(DataSource.updatedAt)):'—'}・每 15 分鐘更新・點幣種看完整分析</div>`;
+    +`<div class="wl-ft" style="grid-column:1/-1">${loading?'':`掃描 ${all0.length} 個幣：${nT} 個 4H 有趨勢，其中 ${nRun} 個已經順著趨勢在走（不用等）、${w.length} 個正在回檔／反彈・`}資料 ${DataSource.updatedAt?hhmm(new Date(DataSource.updatedAt)):'—'}・每 15 分鐘更新・點幣種看完整分析</div>`;
 }
 $('watchList').addEventListener('click',e=>{ const b=e.target.closest('.wl-it'); if(b) go('coin/'+b.dataset.sym); });
 function renderSig(){
