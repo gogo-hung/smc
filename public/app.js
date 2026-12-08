@@ -896,10 +896,10 @@ function renderWatch(){
   const loading=!all0.length, nT=all0.filter(a=>a.trend).length, nRun=all0.filter(a=>a.state==='running').length;
   const empty=loading?'資料載入中…（網站剛更新或重啟時約 1～3 分鐘，好了會自動出現）':'目前沒有正在回檔／反彈的幣';
   const chg1h=sym=>{ const s=DataSource.series[sym]; if(!s||s.length<2) return null; const px=nowPx(sym)||s[s.length-1].c; return (px/s[s.length-2].c-1)*100; };
-  const rdy=dist=>{ const n=dist==null?0:Math.max(1,Math.min(10,Math.round(10-dist*2.25))); return n; };   // 0 ATR＝10 格、4 ATR＝1 格
+  const rdy=dist=>dist==null?0:Math.max(5,Math.min(100,Math.round(100-dist*22.5)));   // 0 ATR＝100%、4 ATR≈10%
   const row=(a,i)=>{ const n=rdy(a.dist), c=chg1h(a.sym), rk=i<3?`r${i+1}`:'rn';
     return `<button type="button" class="wl-it" data-sym="${esc(a.sym)}"><span class="coin-rk ${rk}">${i+1}</span><b>${esc(a.sym)}</b><span class="px">${fp(nowPx(a.sym))}</span>
-      <span class="rdy ${n>=8?'hot':''}" title="離 Supertrend 翻向 ${a.dist==null?'—':a.dist.toFixed(1)} ATR"><i>${Array.from({length:10},(_,k)=>`<u class="${k<n?'on':''}"></u>`).join('')}</i>${n>=8?'快翻':''}</span>
+      <span class="rdy ${n>=80?'hot':n>=50?'mid':''}" title="離 Supertrend 翻向 ${a.dist==null?'—':a.dist.toFixed(1)} ATR"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="bg"/><circle cx="18" cy="18" r="15" class="fg" stroke-dasharray="${(n/100*94.2).toFixed(1)} 94.2"/></svg><span><em>${n}%</em><small>${n>=80?'快翻向':n>=50?'接近中':'還早'}</small></span></span>
       <span class="chg" style="color:${c==null?'var(--muted)':c>=0?'var(--long)':'var(--short)'}">${c==null?'—':(c>=0?'+':'')+c.toFixed(2)+'%'}</span></button>`; };
   const col=(d,c,t,sub)=>{ const all=w.filter(a=>a.trend===d), xs=all.slice(0,6);
     return `<div class="wl-col ${c}"><div class="wl-hd"><b>${t}</b><span>${all.length} 個在等</span></div><div class="wl-sub">${sub}</div>
