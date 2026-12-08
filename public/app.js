@@ -94,6 +94,7 @@ function trendResult(sym){
 }
 function scan(){
   results=DataSource.list.map(trendResult).filter(Boolean);
+  if(!$('detailModal').hidden && selected) setTimeout(renderDetail,0);
   const btc=results.find(r=>r.sym==='BTC'), bd=btc? btc.trend : 0;
   $('nBtc').innerHTML = bd? `<span class="dir ${bd>0?'L':'S'}" style="font-size:16px">${bd>0?'多頭':'空頭'}</span>` : '<span class="muted" style="font-size:16px">盤整</span>';
   const order={trigger:0,watch:1,idle:2};
@@ -223,7 +224,17 @@ function renderTrade(r){
   $('dSub').className='d-status k-pos'; $('dSub').innerHTML=`<span class="pill">${sig?'⚡訊號':'📈趨勢'}</span><span>${L?'多單':'空單'}進行中，目前 ${d>=0?'+':''}${d.toFixed(2)}R</span>`;
 }
 function renderDetail(){
-  const r=results.find(x=>x.sym===selected); if(!r) return;
+  const r=results.find(x=>x.sym===selected);
+  for(const id of ['chart','levels']) $(id).hidden=!r; document.querySelector('#detailModal .tabs').hidden=!r;
+  if(!r){   // K 線還沒到（伺服器剛重啟、這個幣還沒掃到）：先用持倉資料顯示「這筆單」，資料到了會自動補上圖表
+    const p=(DataSource.positions||[]).find(x=>x.sym===selected);
+    $('dName').innerHTML=`${esc(selected||'')}<span class="muted" style="font-size:14px">/USDT</span>`; $('dPx').textContent='';
+    $('dSub').className='d-status'; $('dSub').innerHTML='<span class="pill">載入中</span><span>K 線資料還在載入（伺服器剛更新或重啟時約 1～3 分鐘），好了會自動顯示圖表</span>';
+    $('dChk').hidden=true; $('dProg').textContent='';
+    if(p) renderTrade({sym:selected}); else $('dTrade').hidden=true;
+    if(p) $('dSub').insertAdjacentHTML('beforeend','<span class="muted" style="font-weight:400;font-size:12px">（圖表載入中）</span>');
+    return;
+  }
   $('dName').innerHTML=`${r.sym}<span class="muted" style="font-size:14px">/USDT</span>`;
   document.querySelector('[data-tf="ltf"]').textContent='1H'; document.querySelector('[data-tf="htf"]').textContent='4H';
   const ser=r.ltf||[], chg=ser.length>24?(r.last/ser[ser.length-25].c-1)*100:null;
