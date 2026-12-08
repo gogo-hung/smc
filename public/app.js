@@ -975,21 +975,29 @@ const enterD=p=>{ const risk=Math.abs(p.entry-p.stop0)||1; return p.dir*((nowPx(
 // 交易室精簡卡：幣、方向、狀態標籤＋進場／止損／止盈；倉位、邏輯等說明點進去看
 function ocardHTML(p){
   const d=enterD(p), ok=d<=0.3, px=nowPx(p.sym)||posPx(p), tp=p.model==='signal'?p.tp:p.tp1, a=ageTxt(p);
-  return `<button type="button" class="ocard" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span><span title="${p.model==='signal'?'訊號策略':'趨勢策略'}">${p.model==='signal'?'⚡':'📈'}</span></span><span class="st ${ok?'ok':'sm'}">${ok?'🟢 可進場':'🟡 小倉／掛回踩'}</span></span>
+  return `<button type="button" class="ocard ${p.dir>0?'L':'S'}" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span></span><span class="ago">${a?a+'前':''}</span></span>
+    <span class="sub"><span class="st ${ok?'ok':'sm'}">${ok?'可進場':'小倉／掛回踩'}</span><span class="muted mono">現價 ${fp(px)}・${d>=0?'+':''}${d.toFixed(2)}R</span></span>
     <span class="lv3"><span><span class="k">進場</span><div class="v">${fp(p.entry)}</div></span><span class="s"><span class="k">止損</span><div class="v">${fp(p.stop)}</div></span><span class="t"><span class="k">${p.model==='signal'?'止盈':'TP1'}</span><div class="v">${fp(tp)}</div></span></span>
-    <span class="meta">現價 ${fp(px)} · ${d>=0?'+':''}${d.toFixed(2)}R${a?` · ${a}前`:''}</span></button>`;
+    <span class="more">查看詳情</span></button>`;
 }
 function renderPositions(){
   const ps=DataSource.mode==='live'?(DataSource.positions||[]):[], open=ps.filter(canEnter);
   $('nP').textContent=view==='track'?ps.length:open.length;
   $('openN').textContent=open.length?`${open.length} 筆`:'';
-  $('openGrid').innerHTML=open.length? open.sort((a,b)=>((enterD(a)>0.3)-(enterD(b)>0.3))||((b.filledAt||0)-(a.filledAt||0))).map(ocardHTML).join('')
-    : `<div class="open-empty">目前沒有可以做的單。<br>策略跳出新單時會出現在這裡，也會推到 Discord。</div>`;
+  const ord=(a,b)=>((enterD(a)>0.3)-(enterD(b)>0.3))||((b.filledAt||0)-(a.filledAt||0));
+  for(const [m,id,c,name] of [['signal','openSig','ocSig','訊號策略'],['trend','openTrend','ocTrend','趨勢策略']]){
+    const xs=open.filter(p=>p.model===m).sort(ord); $(c).textContent=xs.length;
+    $(id).innerHTML=xs.length? xs.map(ocardHTML).join('') : `<div class="open-empty">${name}目前沒有可以做的單。<br>有新單時會出現在這裡，也會推到 Discord。</div>`;
+  }
   $('posSec').hidden=!ps.length; if(!ps.length) return; renderRisk(ps);
   $('posN').textContent=`${ps.length} 筆`;
   $('posGrid').innerHTML=ps.map(pcardHTML).join('');
 }
 $('openGrid').addEventListener('click',e=>{ const b=e.target.closest('.ocard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
+// ⚡訊號／📈趨勢 分頁：點趨勢整塊往右滑（實際是軌道往左移半格），記住上次選的
+function setOTab(t){ $('otrack').classList.toggle('trend',t==='trend'); $('otabSig').setAttribute('aria-selected',t!=='trend'); $('otabTrend').setAttribute('aria-selected',t==='trend'); store.set('smc-otab',t); }
+for(const b of [$('otabSig'),$('otabTrend')]) b.addEventListener('click',()=>setOTab(b.dataset.t));
+setOTab(store.get('smc-otab')==='trend'?'trend':'sig');
 $('posGrid').addEventListener('click',e=>{ const b=e.target.closest('.pcard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
 function renderToday(){
   const box=$('todayBox'); if(!Cal.ok){ box.innerHTML='<p class="muted">數據日曆暫時抓不到</p>'; return; }

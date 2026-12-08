@@ -144,22 +144,40 @@ body{margin:0}
 .wl-it .d{font-size:12px;color:var(--muted);font-family:var(--f-mono)}
 .wl-none{font-size:13px;color:var(--muted);padding:6px 0}
 /* 交易室精簡卡：狀態標籤＋三個價位，詳細說明點進去看 */
-.ocard{padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
-.ocard:hover{border-color:var(--muted)}
+.ocard{padding:14px 16px 12px;border-radius:12px;border:1px solid var(--line);border-left:4px solid var(--long);background:var(--surface);display:flex;flex-direction:column;gap:10px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.ocard.S{border-left-color:var(--short)}
+.ocard:hover{box-shadow:0 4px 14px rgba(0,0,0,.08)}
 .ocard .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.ocard .st{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.ocard .ago{font-size:12px;color:var(--muted)}
+.ocard .sub{display:flex;align-items:center;gap:10px;font-size:12.5px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ocard .st{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
 .ocard .st.ok{background:color-mix(in srgb,var(--long) 18%,transparent);color:var(--long)}
 .ocard .st.sm{background:color-mix(in srgb,var(--watch) 20%,transparent);color:var(--watch)}
 .ocard .lv3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .ocard .lv3 .k{font-size:11.5px;color:var(--muted)}
 .ocard .lv3 .v{font-family:var(--f-mono);font-size:17px;font-weight:700;margin-top:2px}
 .ocard .lv3 .s .v{color:var(--short)} .ocard .lv3 .t .v{color:var(--long)}
+.ocard .more{display:block;text-align:center;padding:8px;border-radius:8px;font-size:13.5px;font-weight:600;background:color-mix(in srgb,var(--accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);color:var(--fg)}
+.ocard:hover .more{background:color-mix(in srgb,var(--accent) 24%,transparent)}
 .ocard .meta{font-size:12px;color:var(--muted);font-family:var(--f-mono)}
 .d-trade h3{margin-bottom:6px}
 .d-trade p{margin:0 0 8px;font-size:13.5px;line-height:1.7}
 .d-trade .rows{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin:6px 0 10px}
 .d-trade .rows span:nth-child(odd){color:var(--muted)}
 .d-trade .rows b{font-family:var(--f-mono)}
+.otabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.otab{border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);font:inherit;font-size:14.5px;font-weight:600;padding:9px 18px;border-radius:8px 8px 0 0;cursor:pointer;display:flex;align-items:center;gap:7px}
+.otab:hover{color:var(--fg)}
+.otab[aria-selected="true"]{color:var(--fg);font-weight:700;background:color-mix(in srgb,var(--accent) 12%,transparent);border-bottom-color:var(--accent)}
+.otab .c{font-family:var(--f-mono);font-size:12px;min-width:20px;text-align:center;padding:0 6px;border-radius:99px;background:var(--line);color:var(--fg)}
+.otab[aria-selected="true"] .c{background:var(--accent);color:#fff}
+.oslide{overflow:hidden}
+.otrack{display:flex;width:200%;transition:transform .45s cubic-bezier(.22,.8,.25,1)}
+.otrack.trend{transform:translateX(-50%)}
+.opane{width:50%;min-width:0;padding:2px}
+.opane .pos-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.otrack:not(.trend) .opane:nth-child(2),.otrack.trend .opane:nth-child(1){visibility:hidden;transition:visibility 0s .45s}
+@media (prefers-reduced-motion:reduce){.otrack{transition:none}}
 .open-note{margin:-4px 0 12px;font-size:13px;color:var(--muted);line-height:1.6}
 .open-empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:14px;line-height:1.7}
 .globe-view{position:relative;height:calc(100vh - 110px);min-height:520px;border-radius:14px;overflow:hidden;border:1px solid #1d2a44;background:radial-gradient(900px 600px at 60% 60%,#0c1a33,#03060c 75%);color:#e8edf7}
@@ -1026,7 +1044,14 @@ h3{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-we
       <section class="pos-sec mem" id="openSec" aria-labelledby="openH">
         <h2 class="sec-h" id="openH">📣 現在可以做的單 <span class="muted" id="openN"></span></h2>
         <p class="open-note">策略剛跳出、價格還在進場價附近的單。要不要做由你自己決定；已經跑遠、已保本或接近止損的單不會出現在這裡。</p>
-        <div class="pos-grid" id="openGrid"></div>
+        <div class="otabs" role="tablist" aria-label="策略">
+          <button type="button" role="tab" class="otab" id="otabSig" data-t="sig" aria-selected="true">⚡ 訊號 <span class="c" id="ocSig">0</span></button>
+          <button type="button" role="tab" class="otab" id="otabTrend" data-t="trend" aria-selected="false">📈 趨勢 <span class="c" id="ocTrend">0</span></button>
+        </div>
+        <div class="oslide" id="openGrid"><div class="otrack" id="otrack">
+          <div class="opane" role="tabpanel" aria-labelledby="otabSig"><p class="open-note" style="margin:0 0 10px">1H Supertrend 翻回 4H 趨勢方向・止盈 3R・短線</p><div class="pos-grid" id="openSig"></div></div>
+          <div class="opane" role="tabpanel" aria-labelledby="otabTrend"><p class="open-note" style="margin:0 0 10px">4H 趨勢＋MACD 翻向＋爆量・TP1 1R、之後移動止損・長線</p><div class="pos-grid" id="openTrend"></div></div>
+        </div></div>
       </section>
       <section class="pos-sec mem" id="watchSec" aria-labelledby="watchH">
         <h2 class="sec-h" id="watchH">👀 值得觀察幣種 <span class="muted" id="watchN"></span></h2>
