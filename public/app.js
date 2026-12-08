@@ -365,14 +365,42 @@ async function loadCal(){
   renderCal(); renderToday();
 }
 function calView(){ return Cal.events.filter(e=>(Cal.cc==='ALL'||e.country===Cal.cc) && e.rank>=Cal.imp); }
+const FLAG={USD:'🇺🇸',EUR:'🇪🇺',GBP:'🇬🇧',JPY:'🇯🇵',CNY:'🇨🇳',AUD:'🇦🇺',NZD:'🇳🇿',CAD:'🇨🇦',CHF:'🇨🇭'};
+// 這個數據為什麼會影響行情（白話，依英文標題關鍵字判斷）
+function calWhy(e){ const t=e.title||'';
+  if(/Rate|Monetary Policy|Interest/i.test(t)&&!/Unemployment/i.test(t)) return '利率決策：升息或態度偏鷹，資金會從風險資產撤出，加密貨幣常承壓；降息或偏鴿則偏利多。公布和記者會前後常有大幅拉扯。';
+  if(/CPI|Inflation|PCE|PPI/i.test(t)) return '通膨數據：高於預測代表降息機會變小，美元走強、加密貨幣常下跌；低於預測則偏利多。';
+  if(/Non-Farm|Nonfarm|Employment Change|Payrolls/i.test(t)) return '非農就業：就業太強代表不急著降息，對幣圈偏空；太弱則市場預期降息，偏利多。公布當下常有插針。';
+  if(/Unemployment|Jobless/i.test(t)) return '失業／領失業金人數：數字變差代表經濟轉弱、降息機會變大；變好則相反。';
+  if(/GDP/i.test(t)) return '經濟成長：大幅高於或低於預測都會影響利率預期，進而帶動美元和幣價。';
+  if(/PMI|ISM/i.test(t)) return '景氣指標：50 以上代表擴張、以下代表收縮，影響市場對經濟和利率的預期。';
+  if(/FOMC|Fed|Powell/i.test(t)) return '聯準會相關：任何對利率方向的暗示都可能讓 BTC 短時間大幅波動。';
+  if(/Speaks|Press Conference|Testimony|Statement/i.test(t)) return '官員談話或聲明：可能暗示未來利率方向，盤中容易突然拉扯，持倉要確認止損已掛。';
+  if(/Retail Sales/i.test(t)) return '零售銷售：反映消費強弱，影響經濟和利率預期。';
+  return '重要經濟數據：公布前後 30 分鐘波動可能放大，避免剛好在公布前進場。'; }
+function renderCalHero(list,now){
+  const box=$('calHero'), next=list.find(e=>e.ts>now&&e.rank>=3)||list.find(e=>e.ts>now);
+  if(!next){ box.hidden=true; return; } box.hidden=false;
+  const day=new Date(now), sod=new Date(day.getFullYear(),day.getMonth(),day.getDate()).getTime();
+  const today=list.filter(e=>e.ts>=sod&&e.ts<sod+864e5&&e.rank>=3).length, left=list.filter(e=>e.ts>now&&e.rank>=3).length, us=list.filter(e=>e.ts>now&&e.country==='USD'&&e.rank>=3).length;
+  const soon=next.ts-now<3600e3;
+  box.innerHTML=`<div class="ch-next"><div class="k">${soon?'⚠ 一小時內公布':'下一個重要數據'}</div>
+    <div class="t">${FLAG[next.country]||''} ${esc(next.countryZh)}・${esc(next.titleZh)}</div>
+    <div class="cd">${until(next.ts-now).replace(/後$/,'')}</div><div class="meta">${calFmt(next.ts,{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'})} 公布${next.alert?'・會推播提醒':''}</div>
+    ${next.forecast||next.previous?`<div class="fp"><span>預測 <b>${esc(next.forecast||'—')}</b></span><span>前值 <b>${esc(next.previous||'—')}</b></span></div>`:''}
+    <div class="why">💡 ${calWhy(next)}</div></div>
+    <div class="ch-sum"><div class="ch-stats"><div><b>${today}</b><span>今天高影響</span></div><div><b>${left}</b><span>接下來高影響</span></div><div><b>${us}</b><span>其中美國的</span></div></div>
+    <div class="ch-tip"><b>怎麼用：</b>美國的高影響數據（利率、CPI、非農）對加密貨幣影響最大。公布前 30 分鐘避免新開倉，已經有單的確認止損有掛；公布後等第一根 15 分 K 收完再判斷方向。</div></div>`;
+}
 function renderCal(){
-  if(Cal.tab==='earn') return renderEarn();
-  $('calFilters').hidden=false;
+  if(Cal.tab==='earn'){ $('calHero').hidden=true; $('calLegend').hidden=true; return renderEarn(); }
+  $('calFilters').hidden=false; $('calLegend').hidden=false;
   document.querySelectorAll('[data-cc]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cc===Cal.cc));
   document.querySelectorAll('[data-imp]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.imp===Cal.imp));
   if(!Cal.ok){ $('calNext').textContent= DataSource.mode==='live'?'暫時抓不到日曆，稍後會自動重試':'數據日曆需要連上後端，在你的 Render 網站上會顯示';
     $('calBody').innerHTML='<div class="cal-empty">沒有日曆資料。</div>'; renderCalWarn(); return; }
   const now=Date.now(), list=calView(), next=list.find(e=>e.ts>now);
+  renderCalHero(list,now);
   const badge=$('calBadge'); badge.hidden=!next;
   if(next){ const m=Math.round((next.ts-now)/60000); badge.textContent= m<60? `${m} 分` : m<1440? `${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}` : `${Math.floor(m/1440)} 天`;
     badge.classList.toggle('soon',m<60); $('calBtn').title=`下一個：${next.countryZh} ${next.titleZh}`; }
@@ -380,10 +408,10 @@ function renderCal(){
   if(!list.length){ $('calBody').innerHTML='<div class="cal-empty">這週沒有符合篩選的數據。</div>'; renderCalWarn(); return; }
   let day='', html='';
   for(const e of list){
-    const d=calFmt(e.ts,{month:'numeric',day:'numeric',weekday:'short'}); if(d!==day){ day=d; html+=`<div class="cal-day">${d}</div>`; }
+    const d=calFmt(e.ts,{month:'numeric',day:'numeric',weekday:'short'}); if(d!==day){ day=d; const td=calFmt(now,{month:'numeric',day:'numeric',weekday:'short'}), tm=calFmt(now+864e5,{month:'numeric',day:'numeric',weekday:'short'}); html+=`<div class="cal-day ${d===td?'today':''}">${d===td?'今天　':d===tm?'明天　':''}${d}</div>`; }
     const cls=e.ts<now-60000?'past':(e.ts-now<3600e3?'soon':'');
     const imp={3:'h',2:'m',1:'l'}[e.rank]||'';
-    html+=`<div class="cal-row ${cls}"><span class="tm">${calFmt(e.ts,{hour:'2-digit',minute:'2-digit'})}</span><span class="cc">${e.countryZh}</span>
+    html+=`<div class="cal-row ${cls}"><span class="tm">${calFmt(e.ts,{hour:'2-digit',minute:'2-digit'})}</span><span class="cc"><span class="fl">${FLAG[e.country]||''}</span>${e.countryZh}</span>
       <span class="imp ${imp}" title="${e.impact}"><i></i><i></i><i></i></span>
       <span class="tt">${e.titleZh}${e.alert?'<span class="bell" title="會推播到手機">● 推播</span>':''}${e.titleZh!==e.title?`<small>${e.title}</small>`:''}</span>
       <span class="fv">預測 <b>${e.forecast||'—'}</b></span><span class="fv">前值 <b>${e.previous||'—'}</b></span></div>`;
