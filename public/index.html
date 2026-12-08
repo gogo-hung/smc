@@ -143,6 +143,23 @@ body{margin:0}
 .wl-it b{font-family:var(--f-mono);font-size:15px}
 .wl-it .d{font-size:12px;color:var(--muted);font-family:var(--f-mono)}
 .wl-none{font-size:13px;color:var(--muted);padding:6px 0}
+/* 交易室精簡卡：狀態標籤＋三個價位，詳細說明點進去看 */
+.ocard{padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.ocard:hover{border-color:var(--muted)}
+.ocard .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ocard .st{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.ocard .st.ok{background:color-mix(in srgb,var(--long) 18%,transparent);color:var(--long)}
+.ocard .st.sm{background:color-mix(in srgb,var(--watch) 20%,transparent);color:var(--watch)}
+.ocard .lv3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ocard .lv3 .k{font-size:11.5px;color:var(--muted)}
+.ocard .lv3 .v{font-family:var(--f-mono);font-size:17px;font-weight:700;margin-top:2px}
+.ocard .lv3 .s .v{color:var(--short)} .ocard .lv3 .t .v{color:var(--long)}
+.ocard .meta{font-size:12px;color:var(--muted);font-family:var(--f-mono)}
+.d-trade h3{margin-bottom:6px}
+.d-trade p{margin:0 0 8px;font-size:13.5px;line-height:1.7}
+.d-trade .rows{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin:6px 0 10px}
+.d-trade .rows span:nth-child(odd){color:var(--muted)}
+.d-trade .rows b{font-family:var(--f-mono)}
 .open-note{margin:-4px 0 12px;font-size:13px;color:var(--muted);line-height:1.6}
 .open-empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:14px;line-height:1.7}
 .globe-view{position:relative;height:calc(100vh - 110px);min-height:520px;border-radius:14px;overflow:hidden;border:1px solid #1d2a44;background:radial-gradient(900px 600px at 60% 60%,#0c1a33,#03060c 75%);color:#e8edf7}
@@ -1098,9 +1115,10 @@ h3{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-we
           <div class="flags" id="dFlags" hidden></div>
         </div>
         <div class="d-right">
+          <div class="d-box d-trade" id="dTrade" hidden></div>
           <div class="qual" id="qualBox" hidden></div>
-          <div class="d-box"><h3>策略條件（4H）<span class="d-prog" id="dProg"></span></h3><ul class="checklist" id="checks"></ul></div>
-          <div class="d-box">
+          <div class="d-box" id="dChk"><h3>策略條件（4H）<span class="d-prog" id="dProg"></span></h3><ul class="checklist" id="checks"></ul></div>
+          <div class="d-box" id="dCalc">
             <h3>倉位計算</h3>
             <div class="calc">
               <div class="fld"><label class="label" for="equity">帳戶 USDT</label><input type="number" id="equity" value="1000" min="0"></div>

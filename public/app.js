@@ -204,6 +204,24 @@ function renderRows(){
   $('addBtn').hidden=!canAdd; if(canAdd) $('addBtn').textContent=`把 ${q} 加入掃描`;
 }
 
+// 詳情視窗最上面「📌 這筆單」：有持倉時用文字說明進場邏輯、點位、倉位、現在能不能進
+function renderTrade(r){
+  const p=(DataSource.positions||[]).find(x=>x.sym===r.sym), box=$('dTrade');
+  $('dChk').hidden=$('dCalc').hidden=!!p;   // 有持倉時「這筆單」已經講清楚，趨勢策略條件和空白的倉位計算先收起來
+  if(!p){ box.hidden=true; return; } box.hidden=false;
+  const L=p.dir>0, sig=p.model==='signal', risk=Math.abs(p.entry-p.stop0)||1, px=nowPx(p.sym)||posPx(p), d=p.dir*(px-p.entry)/risk, slR=p.dir*(p.stop-p.entry)/risk, a=ageTxt(p);
+  const why=sig
+    ? `4H 是${L?'多':'空'}頭趨勢（EMA50 在 EMA200 ${L?'上':'下'}方、收盤在 EMA50 ${L?'上':'下'}方），價格先${L?'回檔':'反彈'}，接著 1H Supertrend 翻回${L?'多':'空'}方向，代表${L?'回檔':'反彈'}結束、趨勢重新開始，所以在 1H 收盤後${L?'做多':'做空'}。`
+    : `4H 是${L?'多':'空'}頭趨勢，MACD 柱剛翻成${L?'正':'負'}（動能轉向趨勢方向），而且成交量放大到均量 1.5 倍以上，所以在 4H 收盤後${L?'做多':'做空'}。`;
+  const exit=sig
+    ? `止損放在 Supertrend 線外；止盈是 3R。價格走到 ${fp(p.beTrig||p.entry+p.dir*1.8*risk)}（+1.8R）時，止損移到開倉價，之後最差打平。`
+    : `止損是 2 倍 ATR；到 TP1（1R）可以先出一部分或把止損移到開倉價；剩下的用移動止損（最高價回落 3 倍 ATR）抱到趨勢結束。`;
+  box.innerHTML=`<h3>📌 這筆單（${sig?'⚡訊號策略':'📈趨勢策略'}・${L?'做多':'做空'}）</h3>
+    <p><b>為什麼進場：</b>${why}</p><p><b>怎麼出場：</b>${exit}</p>
+    <div class="rows"><span>進場</span><b>${fp(p.entry)}</b><span>止損</span><b style="color:var(--short)">${fp(p.stop)}${p.stop!==p.stop0?`（原本 ${fp(p.stop0)}）`:''}</b><span>${sig?'止盈':'TP1'}</span><b style="color:var(--long)">${fp(sig?p.tp:p.tp1)}</b><span>現價</span><b>${fp(px)}（${d>=0?'+':''}${d.toFixed(2)}R）</b>${a?`<span>跳出</span><b>${a}前</b>`:''}</div>
+    ${sizeTxt(p.entry,p.stop0)}${p.be||slR>=0?'<div class="chase mute">止損已移到開倉價以上，錯過的人不建議新進</div>':chase(p.dir,p.entry,risk,px,sig?p.tp:null)}`;
+  $('dSub').className='d-status k-pos'; $('dSub').innerHTML=`<span class="pill">${sig?'⚡訊號':'📈趨勢'}</span><span>${L?'多單':'空單'}進行中，目前 ${d>=0?'+':''}${d.toFixed(2)}R</span>`;
+}
 function renderDetail(){
   const r=results.find(x=>x.sym===selected); if(!r) return;
   $('dName').innerHTML=`${r.sym}<span class="muted" style="font-size:14px">/USDT</span>`;
@@ -224,6 +242,7 @@ function renderDetail(){
   $('checks').innerHTML=TSTAGES.map(([k,nm])=>`<li><span class="k"><span class="mark ${r.st[k]?'y':'n'}">${r.st[k]?'✓':'·'}</span>${nm}</span><span class="v mono">${val[k]}</span></li>`).join('')
     + `<li><span class="k"><span class="mark n">·</span>出場規則</span><span class="v">止損 2 倍 ATR；1H 結構延續且賺 0.5R 移保本；最高價回落 3 倍 ATR 出場</span></li>`;
   $('dProg').textContent=`${TSTAGES.filter(([k])=>r.st[k]).length}/${TSTAGES.length} 條件`;
+  renderTrade(r);
   calc(); draw();
 }
 
@@ -951,17 +970,26 @@ function pcardHTML(p){
       <span class="ft"><span>止損 ${fp(p.stop)}</span><span>進場 ${fp(p.entry)}</span><span style="color:var(--accent)">${p.model==='signal'?'止盈 '+fp(p.tp):'TP1 '+fp(p.tp1)}</span></span>
       <span class="ft" style="font-family:var(--f-body)"><span>現價 ${fp(px)}</span><span>${age?(view==='track'?'持倉 '+age:'跳出 '+age+'前'):''}</span></span>${sizeTxt(p.entry,p.stop0)}${p.be||slR>=0?'<div class="chase mute">止損已移到開倉價以上，錯過的人不建議新進</div>':chase(p.dir,p.entry,risk,nowPx(p.sym)||px,p.model==='signal'?p.tp:null)}</button>`;
 }
+const ageTxt=p=>{ const h=p.filledAt?Math.round((Date.now()-p.filledAt)/3600e3):null; return h==null?'':h<24?`${h} 小時`:`${Math.floor(h/24)} 天 ${h%24} 小時`; };
+const enterD=p=>{ const risk=Math.abs(p.entry-p.stop0)||1; return p.dir*((nowPx(p.sym)||posPx(p))-p.entry)/risk; };
+// 交易室精簡卡：幣、方向、狀態標籤＋進場／止損／止盈；倉位、邏輯等說明點進去看
+function ocardHTML(p){
+  const d=enterD(p), ok=d<=0.3, px=nowPx(p.sym)||posPx(p), tp=p.model==='signal'?p.tp:p.tp1, a=ageTxt(p);
+  return `<button type="button" class="ocard" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span><span title="${p.model==='signal'?'訊號策略':'趨勢策略'}">${p.model==='signal'?'⚡':'📈'}</span></span><span class="st ${ok?'ok':'sm'}">${ok?'🟢 可進場':'🟡 小倉／掛回踩'}</span></span>
+    <span class="lv3"><span><span class="k">進場</span><div class="v">${fp(p.entry)}</div></span><span class="s"><span class="k">止損</span><div class="v">${fp(p.stop)}</div></span><span class="t"><span class="k">${p.model==='signal'?'止盈':'TP1'}</span><div class="v">${fp(tp)}</div></span></span>
+    <span class="meta">現價 ${fp(px)} · ${d>=0?'+':''}${d.toFixed(2)}R${a?` · ${a}前`:''}</span></button>`;
+}
 function renderPositions(){
   const ps=DataSource.mode==='live'?(DataSource.positions||[]):[], open=ps.filter(canEnter);
   $('nP').textContent=view==='track'?ps.length:open.length;
   $('openN').textContent=open.length?`${open.length} 筆`:'';
-  $('openGrid').innerHTML=open.length? open.sort((a,b)=>(b.filledAt||0)-(a.filledAt||0)).map(pcardHTML).join('')
+  $('openGrid').innerHTML=open.length? open.sort((a,b)=>((enterD(a)>0.3)-(enterD(b)>0.3))||((b.filledAt||0)-(a.filledAt||0))).map(ocardHTML).join('')
     : `<div class="open-empty">目前沒有可以做的單。<br>策略跳出新單時會出現在這裡，也會推到 Discord。</div>`;
   $('posSec').hidden=!ps.length; if(!ps.length) return; renderRisk(ps);
   $('posN').textContent=`${ps.length} 筆`;
   $('posGrid').innerHTML=ps.map(pcardHTML).join('');
 }
-$('openGrid').addEventListener('click',e=>{ const b=e.target.closest('.pcard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
+$('openGrid').addEventListener('click',e=>{ const b=e.target.closest('.ocard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
 $('posGrid').addEventListener('click',e=>{ const b=e.target.closest('.pcard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
 function renderToday(){
   const box=$('todayBox'); if(!Cal.ok){ box.innerHTML='<p class="muted">數據日曆暫時抓不到</p>'; return; }
