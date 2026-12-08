@@ -30,7 +30,7 @@ SMC（`src/smc.js`）還在跑，但已改成輔助：`smcPush: 'off'`，不建�
 
 ## 檔案
 - `src/server.js`：HTTP 伺服器與 API（`/api/market`、`/api/stats`、`/api/sentiment`、`/api/ping`、`/api/cron`…）；含不休眠（每 10 分鐘自我喚醒＋太久沒掃就補掃）
-- `src/scanner.js`：每 15 分鐘掃描（挑幣 → 抓 1H/4H K 線 → 策略 → 市場情緒 → tracker）。成交額前 `TOP_N`（60）名＝正式掃描（建單、推播、成績、情緒）；其他 BingX 幣（`SCAN_ALL`，預設開）也掃但 `watchOnly`：不跑 SMC、不建單不推播（回測：冷門幣讓兩個策略都變差），1H/4H 只在新 K 棒收盤才重抓、同時抓 `ALL_CONCURRENCY`=2；`/api/market` 只送剛觸發的觀察幣＋`othersN`，交易室「🔍 其他幣觀察」區塊顯示（點了跳幣種分析頁）
+- `src/scanner.js`：每 15 分鐘掃描（挑幣 → 抓 1H/4H K 線 → 策略 → 市場情緒 → tracker）。成交額前 `TOP_N`（60）名＝正式掃描（建單、推播、成績、情緒）；其他 BingX 幣（`SCAN_ALL`，預設開）也掃，標 `watchOnly`（＝冷門幣）：不跑 SMC，但兩個策略照樣建單推播（使用者要求全部幣都推），持倉標 `cold`＋`extra`（不列入成績單），推播多一行 🧊 冷門幣提醒，卡片／觀察名單標 🧊（回測：冷門幣讓兩個策略都變差）；`/api/market` 的 `symbols` 只多送有持倉的冷門幣 K 線，`signal` 送全部（冷門幣只送精簡欄位），1H/4H 只在新 K 棒收盤才重抓、同時抓 `ALL_CONCURRENCY`=2；`/api/market` 只送剛觸發的觀察幣＋`othersN`，交易室「🔍 其他幣觀察」區塊顯示（點了跳幣種分析頁）
 - `src/tracker.js`：建單、追蹤（保本／移動止損／出場）、成績單（依策略分組；`perf()`＝實盤表現：扣來回手續費 0.05%×2＋資金費率每 8h 0.01% 的 R、資金曲線、獲利因子、回撤、跟回測基準 `BENCH` 對照，回撤超過停用線（回測最大回撤×1.2：趨勢 −39R、訊號 −46R）亮紅燈）、推播文字（`onTrend` 趨勢策略、`onSignal` 訊號策略）
 - `src/notify.js`：Discord Webhook／Telegram；卡片顏色依標題文字決定；有設環境變數 `DISCORD_WEBHOOK_SIGNAL` 時，標題有「訊號策略」的推播改推到那個頻道
 - `src/sentiment.js`：右側情緒卡（市場平均 RSI、恐懼貪婪、整體市場、BTC 多空比／未平倉量、穩定幣、資金費率；Binance 失敗改 OKX）＋「分析師」頁（`analyze()` 把以上數據用固定規則打分判斷多空，頁首「分析師」按鈕打開）

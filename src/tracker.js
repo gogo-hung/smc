@@ -228,6 +228,7 @@ const isOpen = s => s.status === 'pending' || s.status === 'filled';
 const pct = (a, b) => `${(Math.abs(a - b) / b * 100).toFixed(2)}%`;
 const head = (sym, dir) => `📈趨勢策略｜${sym}USDT　${dir > 0 ? '多' : '空'}`;
 const sHead = (sym, dir) => `⚡訊號策略｜${sym}USDT　${dir > 0 ? '多' : '空'}`;
+const COLD_LINE = '🧊 冷門幣（成交額前 60 名以外）：回測表現比熱門幣差、滑價大、容易插針，建議小倉或跳過；這筆不列入成績單';
 const DISCLAIMER = '⚠️以上內容僅供個人投資記錄使用，並不構成任何形式的投資建議或財務建議';
 // 倉位範例：本金 1000U、每筆風險 1%（虧 10U）；保證金放定損的 2 倍，才不會比止損先爆倉
 const sizeLine = (entry, stop) => { const dist = Math.abs(entry - stop) / entry; if (!(dist > 0)) return null; const notional = 10 / dist, lev = notional / 20;
@@ -237,8 +238,7 @@ async function onTrend(market) {
   const now = Date.now();
   // 1. 新訊號：最後一根已收盤的 4H 出訊號，而且收盤不到 1 小時（服務睡著醒來的舊訊號不追）
   for (const [sym, m] of Object.entries(market)) {
-    if (m.watchOnly) continue;   // 前 N 名以外的幣只觀察，不建單不推播
-    if (!m.htf || m.htf.length < 210) continue;
+    if (!m.htf || m.htf.length < 210) continue;   // 全部幣都建單推播；前 60 名以外標 cold＋extra（不算成績）
     const a = TREND.analyze(sym, m.htf);
     if (!a.sig || now - a.sigT > 3600e3) continue;
     const k = `${sym}:trend:${a.sigT}`;
@@ -247,6 +247,7 @@ async function onTrend(market) {
     const entry = isFinite(m.price) ? m.price : a.close, dir = a.sig, stop0 = entry - dir * TREND.P.slAtr * a.atr, risk = Math.abs(entry - stop0);
     const open = state.signals.filter(s => s.model === 'trend' && isOpen(s)).length;
     const sig = { k, sym, dir, model: 'trend', entry, stop: stop0, stop0, atr: a.atr, ext: entry, be: false, target: null, rr: null, createdAt: a.sigT, filledAt: a.sigT, checkedT: a.sigT, status: 'filled', vol: a.volRatio, lastTrailR: -1 };
+    if (m.watchOnly) Object.assign(sig, { cold: true, extra: true });
     if (open >= TREND.P.maxOpen) { Object.assign(sig, { status: 'skipped', closedAt: now }); state.signals.push(sig); changed = true;
       await emit('result', `⏸ ${sym}/USDT ${side(dir)}：訊號成立但已有 ${open} 筆持倉，這筆不做`, [`同時最多 ${TREND.P.maxOpen} 筆，避免同方向一起虧`], { sym, quiet: true }); continue; }
     state.signals.push(sig); changed = true;
@@ -257,6 +258,7 @@ async function onTrend(market) {
       `TP2: 移動止損出場（持倉後${dir > 0 ? '最高' : '最低'}價${dir > 0 ? '回落' : '反彈'} 3 倍 ATR＝${fp(3 * a.atr)}）`,
       `止損: ${fp(stop0)}`,
       sizeLine(entry, stop0),
+      ...(sig.cold ? [COLD_LINE] : []),
       DISCLAIMER,
     ], { sym, noLink: true });
   }
@@ -292,7 +294,6 @@ async function onSignal(market) {
   let changed = false;
   const now = Date.now();
   for (const [sym, m] of Object.entries(market)) {
-    if (m.watchOnly) continue;   // 前 N 名以外的幣只觀察，不建單不推播
     if (!m.ltf || m.ltf.length < 220 || !m.htf || m.htf.length < 210) continue;
     const a = SIGNAL.analyze(sym, m.ltf, m.htf);
     if (!a.sig || now - a.sigT > 3600e3) continue;   // 1H 收盤 1 小時內才建單
@@ -304,6 +305,7 @@ async function onSignal(market) {
     // 訊號一律推播（會員自己挑要做哪筆）；超過同時 5 筆的標 extra：照樣追蹤、推後續，但不列入成績單／實盤表現（回測是同時 5 筆，這樣才能跟回測比）
     const nOpen = state.signals.filter(s => s.model === 'signal' && isOpen(s) && !s.extra).length;
     if (nOpen >= SIGNAL.P.maxOpen) sig.extra = true;
+    if (m.watchOnly) Object.assign(sig, { cold: true, extra: true });
     state.signals.push(sig); changed = true;
     await emit('signal', sHead(sym, o.dir), [
       `進場: ${fp(entry)}`,
@@ -312,6 +314,7 @@ async function onSignal(market) {
       `止損: ${fp(o.stop)}（距離 ${pct(o.stop, entry)}）`,
       sizeLine(entry, o.stop),
       '💡 進場、止盈盡量掛限價單，手續費可省一半以上',
+      ...(sig.cold ? [COLD_LINE] : []),
       DISCLAIMER,
     ], { sym, noLink: true });
   }

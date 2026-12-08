@@ -18,7 +18,7 @@ const DataSource = {
     await this.apply(await r.json());
   },
   async apply(j){
-    this.updatedAt=j.updatedAt; this.serverRules=j.rules; if(j.ctx) this.ctx=j.ctx; this.positions=j.positions||[]; this.signal=(j.signal||[]).filter(a=>!a.watchOnly); this.others=othersOf(j); this.nOthers=j.othersN||0; this.closed=j.closed||[];
+    this.updatedAt=j.updatedAt; this.serverRules=j.rules; if(j.ctx) this.ctx=j.ctx; this.positions=j.positions||[]; this.signal=j.signal||[]; this.others=othersOf(j); this.nOthers=j.othersN||0; this.closed=j.closed||[];
     this.list=(j.symbols||[]).map(x=>x.sym); this.prices={}; for(const x of j.symbols||[]) if(x.price) this.prices[x.sym]=x.price;
     for(const x of j.symbols||[]){ this.series[x.sym]=unpack(x.ltf); this.htfs[x.sym]=unpack(x.htf); if(x.m15) this.m15s[x.sym]=unpack(x.m15); }
   },
@@ -892,13 +892,13 @@ document.addEventListener('click',e=>{ const b=e.target.closest('#othRows button
 var sigF="trigger", prevSig=null;
 // 👀 值得觀察幣種＝訊號策略「4H 順勢、等 1H Supertrend 翻向」的幣（前 60 名），依離翻向的距離排序，多空各最多 6 個
 function renderWatch(){
-  const all0=(DataSource.signal||[]).filter(a=>!a.watchOnly), w=all0.filter(a=>a.state==='watch'&&a.trend).sort((a,b)=>(a.dist??99)-(b.dist??99));
+  const all0=DataSource.signal||[], w=all0.filter(a=>a.state==='watch'&&a.trend).sort((a,b)=>(a.dist??99)-(b.dist??99));
   const loading=!all0.length, nT=all0.filter(a=>a.trend).length, nRun=all0.filter(a=>a.state==='running').length;
   const empty=loading?'資料載入中…（網站剛更新或重啟時約 1～3 分鐘，好了會自動出現）':'目前沒有正在回檔／反彈的幣';
   const chg1h=sym=>{ const s=DataSource.series[sym]; if(!s||s.length<2) return null; const px=nowPx(sym)||s[s.length-1].c; return (px/s[s.length-2].c-1)*100; };
   const rdy=dist=>dist==null?0:Math.max(5,Math.min(100,Math.round(100-dist*22.5)));   // 0 ATR＝100%、4 ATR≈10%
   const row=(a,i)=>{ const n=rdy(a.dist), c=chg1h(a.sym), rk=i<3?`r${i+1}`:'rn';
-    return `<button type="button" class="wl-it" data-sym="${esc(a.sym)}"><span class="coin-rk ${rk}">${i+1}</span><b>${esc(a.sym)}</b><span class="px">${fp(nowPx(a.sym))}</span>
+    return `<button type="button" class="wl-it" data-sym="${esc(a.sym)}"><span class="coin-rk ${rk}">${i+1}</span><b>${esc(a.sym)}${a.watchOnly?' <span title="成交額前 60 名以外的冷門幣" style="font-size:11px">🧊</span>':''}</b><span class="px">${a.watchOnly?'—':fp(nowPx(a.sym))}</span>
       <span class="rdy ${n>=80?'hot':n>=50?'mid':''}" title="離 Supertrend 翻向 ${a.dist==null?'—':a.dist.toFixed(1)} ATR"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="bg"/><circle cx="18" cy="18" r="15" class="fg" stroke-dasharray="${(n/100*94.2).toFixed(1)} 94.2"/></svg><span><em>${n}%</em><small>${n>=80?'快翻向':n>=50?'接近中':'還早'}</small></span></span>
       <span class="chg" style="color:${c==null?'var(--muted)':c>=0?'var(--long)':'var(--short)'}">${c==null?'—':(c>=0?'+':'')+c.toFixed(2)+'%'}</span></button>`; };
   const col=(d,c,t,sub)=>{ const all=w.filter(a=>a.trend===d), xs=all.slice(0,6);
@@ -997,7 +997,7 @@ const enterD=p=>{ const risk=Math.abs(p.entry-p.stop0)||1; return p.dir*((nowPx(
 // 交易室精簡卡：幣、方向、狀態標籤＋進場／止損／止盈；倉位、邏輯等說明點進去看
 function ocardHTML(p){
   const d=enterD(p), ok=d<=0.3, px=nowPx(p.sym)||posPx(p), tp=p.model==='signal'?p.tp:p.tp1, a=ageTxt(p);
-  return `<button type="button" class="ocard ${p.dir>0?'L':'S'}" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span></span><span class="ago">${a?a+'前':''}</span></span>
+  return `<button type="button" class="ocard ${p.dir>0?'L':'S'}" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span>${p.cold?'<span title="成交額前 60 名以外的冷門幣，回測表現較差、建議小倉" style="font-size:12px;color:var(--muted)">🧊 冷門</span>':''}</span><span class="ago">${a?a+'前':''}</span></span>
     <span class="sub"><span class="st ${ok?'ok':'sm'}">${ok?'可進場':'小倉／掛回踩'}</span><span class="muted mono">現價 ${fp(px)}・${d>=0?'+':''}${d.toFixed(2)}R</span></span>
     <span class="lv3"><span><span class="k">進場</span><div class="v">${fp(p.entry)}</div></span><span class="s"><span class="k">止損</span><div class="v">${fp(p.stop)}</div></span><span class="t"><span class="k">${p.model==='signal'?'止盈':'TP1'}</span><div class="v">${fp(tp)}</div></span></span>
     <span class="more">查看詳情</span></button>`;

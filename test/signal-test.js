@@ -33,10 +33,14 @@ const to4h = h1 => { const m = new Map(); for (const b of h1) { const k = Math.f
   // 1. 建單＋推送；6 個幣同時翻向 → 6 筆都推，第 6 筆標 extra（不列入成績單）
   const realNow = Date.now; Date.now = () => closeT + 60e3;
   const market = {}; for (const s of ['A', 'B', 'C', 'D', 'E', 'F']) market[s] = { sym: s, ltf: h1, htf: h4, price: h1[cut].c };
+  market.Z = { sym: 'Z', ltf: h1, htf: h4, price: h1[cut].c, watchOnly: true };   // 前 60 名以外的冷門幣：也推播，但標 cold、不算成績
   await tracker.onScan([], market, { trend: false, signal: true });
   const open = tracker.state.signals.filter(x => x.model === 'signal' && x.status === 'filled' && !x.extra);
   assert.strictEqual(open.length, 5, `成績單只算同時 5 筆（目前 ${open.length}）`);
-  const ex = tracker.state.signals.filter(x => x.model === 'signal' && x.extra);
+  const cz = tracker.state.signals.find(x => x.sym === 'Z');
+  assert(cz && cz.status === 'filled' && cz.cold && cz.extra, '冷門幣也建單推播，標 cold＋extra');
+  assert(bodies.some(b => b.title.includes('ZUSDT') && JSON.stringify(b).includes('🧊 冷門幣')), '冷門幣推播要有提醒');
+  const ex = tracker.state.signals.filter(x => x.model === 'signal' && x.extra && !x.cold);
   assert.strictEqual(ex.length, 1, '第 6 筆標 extra'); assert.strictEqual(ex[0].status, 'filled', 'extra 照樣追蹤');
   assert(pushed.includes(`⚡訊號策略｜${ex[0].sym}USDT　多`), '第 6 筆也要推播');
   assert.strictEqual(tracker.perf().models.signal.open, 5, '實盤表現的持倉不算 extra');
