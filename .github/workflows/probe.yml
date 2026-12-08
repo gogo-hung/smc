@@ -20,6 +20,13 @@ jobs:
               const st = {}; for (const x of all) st[x.status] = (st[x.status] || 0) + 1; out.push('status counts ' + JSON.stringify(st));
               out.push('sample raw ' + JSON.stringify(all.find(x => /NVDA/.test(x.symbol)) || null));
               out.push('NVDA-like ' + all.filter(x => /NVDA|TSLA|AAPL/.test(x.symbol)).map(x => x.symbol + ':' + x.status).join(','));
+              const isT = s => /^NC[A-Z0-9]*2USD-USDT$|^NC(CO|SK|SI|FX)/.test(s);
+              const nc = all.filter(x => isT(x.symbol)); out.push('tradfi ' + nc.length + ' sample ' + nc.slice(0, 15).map(x => x.symbol + '=' + x.displayName).join(','));
+              const tk = new Map(t.map(x => [x.symbol, x])); const non = all.filter(x => !isT(x.symbol) && x.status == 1);
+              out.push('crypto live ' + non.length + ' with ticker ' + non.filter(x => tk.has(x.symbol)).length);
+              const L2 = await coin.symbols({}); const inL = new Set(L2.map(x => x.sym + '-USDT'));
+              const miss = non.filter(x => !inL.has(x.symbol)); out.push('crypto missing from search ' + miss.length + ' sample ' + miss.slice(0, 30).map(x => x.symbol + '=' + x.displayName).join(','));
+              out.push('displayName differs sample ' + all.filter(x => !isT(x.symbol) && x.displayName && x.displayName !== x.symbol).slice(0, 10).map(x => x.symbol + '=' + x.displayName).join(','));
               const L = await coin.symbols({}); out.push('search list ' + L.length + ' last10 ' + L.slice(-10).map(x => x.sym).join(','));
               out.push('ranks 60-80 ' + L.slice(60, 80).map(x => x.sym).join(','));
             } catch (e) { out.push('ERR ' + e.stack); }
@@ -29,4 +36,4 @@ jobs:
           node probe.js
       - run: |
           git config user.name bot; git config user.email bot@x
-          git add probe.txt; git commit -m probe; git push
+          git add probe.txt; git commit -m probe2; git push
