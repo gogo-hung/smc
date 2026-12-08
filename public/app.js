@@ -893,10 +893,19 @@ var sigF="trigger", prevSig=null;
 // 👀 值得觀察幣種＝訊號策略「4H 順勢、等 1H Supertrend 翻向」的幣（前 60 名），依離翻向的距離排序，多空各最多 6 個
 function renderWatch(){
   const w=(DataSource.signal||[]).filter(a=>a.state==='watch'&&!a.watchOnly&&a.trend).sort((a,b)=>(a.dist??99)-(b.dist??99));
-  const col=(d,t,c)=>{ const xs=w.filter(a=>a.trend===d).slice(0,6);
-    return `<div class="wl-col ${c}"><h4><span>${t}</span><span class="muted">${w.filter(a=>a.trend===d).length} 個</span></h4>${xs.length?xs.map(a=>`<button type="button" class="wl-it" data-sym="${esc(a.sym)}"><b>${esc(a.sym)}</b><span class="d">離翻向 ${a.dist==null?'—':a.dist.toFixed(1)+' ATR'}</span></button>`).join(''):'<div class="wl-none">目前沒有</div>'}</div>`; };
+  const chg1h=sym=>{ const s=DataSource.series[sym]; if(!s||s.length<2) return null; const px=nowPx(sym)||s[s.length-1].c; return (px/s[s.length-2].c-1)*100; };
+  const rdy=dist=>{ const n=dist==null?0:Math.max(1,Math.min(10,Math.round(10-dist*2.25))); return n; };   // 0 ATR＝10 格、4 ATR＝1 格
+  const row=(a,i)=>{ const n=rdy(a.dist), c=chg1h(a.sym), rk=i<3?`r${i+1}`:'rn';
+    return `<button type="button" class="wl-it" data-sym="${esc(a.sym)}"><span class="coin-rk ${rk}">${i+1}</span><b>${esc(a.sym)}</b><span class="px">${fp(nowPx(a.sym))}</span>
+      <span class="rdy ${n>=8?'hot':''}" title="離 Supertrend 翻向 ${a.dist==null?'—':a.dist.toFixed(1)} ATR"><i>${Array.from({length:10},(_,k)=>`<u class="${k<n?'on':''}"></u>`).join('')}</i>${n>=8?'快翻':''}</span>
+      <span class="chg" style="color:${c==null?'var(--muted)':c>=0?'var(--long)':'var(--short)'}">${c==null?'—':(c>=0?'+':'')+c.toFixed(2)+'%'}</span></button>`; };
+  const col=(d,c,t,sub)=>{ const all=w.filter(a=>a.trend===d), xs=all.slice(0,6);
+    return `<div class="wl-col ${c}"><div class="wl-hd"><b>${t}</b><span>${all.length} 個在等</span></div><div class="wl-sub">${sub}</div>
+      <div class="wl-th"><span></span><span>幣種</span><span>價格</span><span>就緒度</span><span>1H 漲跌</span></div>
+      ${xs.length?xs.map(row).join(''):'<div class="wl-none">目前沒有符合的幣</div>'}</div>`; };
   $('watchN').textContent=w.length?`${w.length} 個`:'';
-  $('watchList').innerHTML=col(1,'▲ 偏多（4H 多頭回檔中）','L')+col(-1,'▼ 偏空（4H 空頭反彈中）','S');
+  $('watchList').innerHTML=col(1,'L','▲ 等做多','4H 多頭・正在回檔')+col(-1,'S','▼ 等做空','4H 空頭・正在反彈')
+    +`<div class="wl-ft" style="grid-column:1/-1">資料 ${DataSource.updatedAt?hhmm(new Date(DataSource.updatedAt)):'—'}・每 15 分鐘更新・點幣種看完整分析</div>`;
 }
 $('watchList').addEventListener('click',e=>{ const b=e.target.closest('.wl-it'); if(b) go('coin/'+b.dataset.sym); });
 function renderSig(){
