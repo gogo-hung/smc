@@ -933,7 +933,7 @@ function renderWatch(){
     return `<div class="wl-col ${c}"><div class="wl-hd"><b>${t}</b><span>${all.length} 個在等</span></div><div class="wl-sub">${sub}</div>
       <div class="wl-th"><span></span><span>幣種</span><span>價格</span><span>就緒度</span><span>1H 漲跌</span></div>
       ${xs.length?xs.map(row).join(''):`<div class="wl-none">${empty}</div>`}</div>`; };
-  $('watchN').textContent=w.length?`${w.length} 個`:'';
+  $('watchN').textContent=w.length;
   $('watchList').innerHTML=col(1,'L','▲ 等做多','4H 多頭・正在回檔')+col(-1,'S','▼ 等做空','4H 空頭・正在反彈')
     +`<div class="wl-ft" style="grid-column:1/-1">${loading?'':`掃描 ${all0.length} 個幣：${nT} 個 4H 有趨勢，其中 ${nRun} 個已經順著趨勢在走（不用等）、${w.length} 個正在回檔／反彈・`}資料 ${DataSource.updatedAt?hhmm(new Date(DataSource.updatedAt)):'—'}・每 15 分鐘更新・點幣種看完整分析</div>`;
 }
@@ -1033,7 +1033,7 @@ function ocardHTML(p){
 function renderPositions(){
   const ps=DataSource.mode==='live'?(DataSource.positions||[]):[], open=ps.filter(canEnter);
   $('nP').textContent=view==='track'?ps.length:open.length;
-  $('openN').textContent=open.length?`${open.length} 筆`:'';
+  $('openN').textContent=open.length?`${open.length} 筆可以做`:'';
   const ord=(a,b)=>((enterD(a)>0.3)-(enterD(b)>0.3))||((b.filledAt||0)-(a.filledAt||0));
   for(const [m,id,c,name] of [['signal','openSig','ocSig','訊號策略'],['trend','openTrend','ocTrend','趨勢策略']]){
     const xs=open.filter(p=>p.model===m).sort(ord); $(c).textContent=xs.length;
@@ -1045,9 +1045,10 @@ function renderPositions(){
 }
 $('openGrid').addEventListener('click',e=>{ const b=e.target.closest('.ocard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
 // ⚡訊號／📈趨勢 分頁：點趨勢整塊往右滑（實際是軌道往左移半格），記住上次選的
-function setOTab(t){ $('otrack').classList.toggle('trend',t==='trend'); $('otabSig').setAttribute('aria-selected',t!=='trend'); $('otabTrend').setAttribute('aria-selected',t==='trend'); store.set('smc-otab',t); }
-for(const b of [$('otabSig'),$('otabTrend')]) b.addEventListener('click',()=>setOTab(b.dataset.t));
-setOTab(store.get('smc-otab')==='trend'?'trend':'sig');
+function setOTab(t){ if(!['sig','trend','watch'].includes(t)) t='sig'; const tr=$('otrack'); tr.classList.toggle('trend',t==='trend'); tr.classList.toggle('watch',t==='watch');
+  for(const [id,k] of [['otabSig','sig'],['otabTrend','trend'],['otabWatch','watch']]) $(id).setAttribute('aria-selected',t===k); store.set('smc-otab',t); }
+for(const b of [$('otabSig'),$('otabTrend'),$('otabWatch')]) b.addEventListener('click',()=>setOTab(b.dataset.t));
+setOTab(store.get('smc-otab')||'sig');
 $('posGrid').addEventListener('click',e=>{ const b=e.target.closest('.pcard'); if(!b) return; selected=b.dataset.sym; openDetail(); });
 function renderToday(){
   const box=$('todayBox'); if(!Cal.ok){ box.innerHTML='<p class="muted">數據日曆暫時抓不到</p>'; return; }

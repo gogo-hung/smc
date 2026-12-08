@@ -196,11 +196,13 @@ body{margin:0}
 .otab .c{font-family:var(--f-mono);font-size:12px;min-width:20px;text-align:center;padding:0 6px;border-radius:99px;background:var(--line);color:var(--fg)}
 .otab[aria-selected="true"] .c{background:var(--accent);color:#fff}
 .oslide{overflow:hidden}
-.otrack{display:flex;width:200%;transition:transform .45s cubic-bezier(.22,.8,.25,1)}
-.otrack.trend{transform:translateX(-50%)}
-.opane{width:50%;min-width:0;padding:2px}
+.otrack{display:flex;width:300%;transition:transform .45s cubic-bezier(.22,.8,.25,1)}
+.otrack.trend{transform:translateX(-33.3333%)}
+.otrack.watch{transform:translateX(-66.6667%)}
+.opane{width:33.3333%;min-width:0;padding:2px}
 .opane .pos-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
-.otrack:not(.trend) .opane:nth-child(2),.otrack.trend .opane:nth-child(1){visibility:hidden;transition:visibility 0s .45s}
+.otrack .opane{visibility:hidden;transition:visibility 0s .45s}
+.otrack:not(.trend):not(.watch) .opane:nth-child(1),.otrack.trend .opane:nth-child(2),.otrack.watch .opane:nth-child(3){visibility:visible;transition:none}
 @media (prefers-reduced-motion:reduce){.otrack{transition:none}}
 .open-note{margin:-4px 0 12px;font-size:13px;color:var(--muted);line-height:1.6}
 .open-empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:14px;line-height:1.7}
@@ -1093,21 +1095,18 @@ h3{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-we
         <span class="sz-out" id="szOut"></span>
       </div>
       <section class="pos-sec mem" id="openSec" aria-labelledby="openH">
-        <h2 class="sec-h" id="openH">📣 現在可以做的單 <span class="muted" id="openN"></span></h2>
-        <p class="open-note">策略剛跳出、價格還在進場價附近的單。要不要做由你自己決定；已經跑遠、已保本或接近止損的單不會出現在這裡。</p>
+        <h2 class="sec-h" id="openH">📣 交易機會 <span class="muted" id="openN"></span></h2>
+        <p class="open-note">⚡ 訊號、📈 趨勢：策略剛跳出、價格還在進場價附近、現在可以做的單（已經跑遠、已保本或接近止損的不會出現）。👀 值得觀察：快要出訊號的幣。要不要做由你自己決定。</p>
         <div class="otabs" role="tablist" aria-label="策略">
           <button type="button" role="tab" class="otab" id="otabSig" data-t="sig" aria-selected="true">⚡ 訊號 <span class="c" id="ocSig">0</span></button>
           <button type="button" role="tab" class="otab" id="otabTrend" data-t="trend" aria-selected="false">📈 趨勢 <span class="c" id="ocTrend">0</span></button>
+          <button type="button" role="tab" class="otab" id="otabWatch" data-t="watch" aria-selected="false">👀 值得觀察 <span class="c" id="watchN">0</span></button>
         </div>
         <div class="oslide" id="openGrid"><div class="otrack" id="otrack">
           <div class="opane" role="tabpanel" aria-labelledby="otabSig"><p class="open-note" style="margin:0 0 10px">1H Supertrend 翻回 4H 趨勢方向・止盈 3R・短線</p><div class="pos-grid" id="openSig"></div></div>
           <div class="opane" role="tabpanel" aria-labelledby="otabTrend"><p class="open-note" style="margin:0 0 10px">4H 趨勢＋MACD 翻向＋爆量・TP1 1R、之後移動止損・長線</p><div class="pos-grid" id="openTrend"></div></div>
+          <div class="opane" role="tabpanel" aria-labelledby="otabWatch"><p class="open-note" style="margin:0 0 10px">4H 趨勢明確、正在回檔／反彈的幣。「就緒度」越滿＝越接近 1H Supertrend 翻回趨勢方向（翻了就是 ⚡ 訊號策略的進場訊號）。只給方向不給點位，怎麼做自己判斷。</p><div class="wl" id="watchList"></div></div>
         </div></div>
-      </section>
-      <section class="pos-sec mem" id="watchSec" aria-labelledby="watchH">
-        <h2 class="sec-h" id="watchH">👀 值得觀察幣種 <span class="muted" id="watchN"></span></h2>
-        <p class="open-note">4H 趨勢明確、正在回檔／反彈的幣。「就緒度」越滿＝越接近 1H Supertrend 翻回趨勢方向（翻了就是 ⚡ 訊號策略的進場訊號）。只給方向不給點位，怎麼做自己判斷。</p>
-        <div class="wl" id="watchList"></div>
       </section>
       <section class="pos-sec adm" id="posSec" hidden aria-labelledby="posH">
         <h2 class="sec-h" id="posH">持倉中 <span class="muted" id="posN"></span></h2>
