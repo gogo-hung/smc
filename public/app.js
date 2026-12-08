@@ -860,8 +860,17 @@ function renderOthers(){
 document.addEventListener('click',e=>{ const b=e.target.closest('#othRows button[data-s]'); if(b) go('coin/'+b.dataset.s); });
 // ⚡ 訊號策略看板（伺服器算好的 1H Supertrend 狀態：/api/market 的 signal）
 var sigF="trigger", prevSig=null;
+// 👀 值得觀察幣種＝訊號策略「4H 順勢、等 1H Supertrend 翻向」的幣（前 60 名），依離翻向的距離排序，多空各最多 6 個
+function renderWatch(){
+  const w=(DataSource.signal||[]).filter(a=>a.state==='watch'&&!a.watchOnly&&a.trend).sort((a,b)=>(a.dist??99)-(b.dist??99));
+  const col=(d,t,c)=>{ const xs=w.filter(a=>a.trend===d).slice(0,6);
+    return `<div class="wl-col ${c}"><h4><span>${t}</span><span class="muted">${w.filter(a=>a.trend===d).length} 個</span></h4>${xs.length?xs.map(a=>`<button type="button" class="wl-it" data-sym="${esc(a.sym)}"><b>${esc(a.sym)}</b><span class="d">離翻向 ${a.dist==null?'—':a.dist.toFixed(1)+' ATR'}</span></button>`).join(''):'<div class="wl-none">目前沒有</div>'}</div>`; };
+  $('watchN').textContent=w.length?`${w.length} 個`:'';
+  $('watchList').innerHTML=col(1,'▲ 偏多（4H 多頭回檔中）','L')+col(-1,'▼ 偏空（4H 空頭反彈中）','S');
+}
+$('watchList').addEventListener('click',e=>{ const b=e.target.closest('.wl-it'); if(b) go('coin/'+b.dataset.sym); });
 function renderSig(){
-  renderOthers();
+  renderOthers(); renderWatch();
   const all=DataSource.signal||[], pos=(DataSource.positions||[]).filter(p=>p.model==='signal'), posSyms=new Set(pos.map(p=>p.sym));
   const order={trigger:0,watch:1,running:2,idle:3};
   const view=all.filter(a=>a.state==='trigger'&&!posSyms.has(a.sym)).sort((a,b)=>a.sym.localeCompare(b.sym));

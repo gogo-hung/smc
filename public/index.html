@@ -132,6 +132,17 @@ body{margin:0}
 /* 交易室（所有人）只看「現在可以做的單」；持倉、結單、策略看板放在管理員的「持倉與看板」 */
 .wrap[data-view="room"] .adm{display:none!important}
 .wrap[data-view="track"] .mem{display:none!important}
+.wl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.wl{grid-template-columns:1fr}}
+.wl-col{background:var(--card,var(--raise));border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.wl-col h4{margin:2px 0 8px;font-size:13px;display:flex;justify-content:space-between}
+.wl-col.L h4{color:var(--long)} .wl-col.S h4{color:var(--short)}
+.wl-it{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 6px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;cursor:pointer;text-align:left;border-radius:6px}
+.wl-it:first-of-type{border-top:0}
+.wl-it:hover{background:var(--raise)}
+.wl-it b{font-family:var(--f-mono);font-size:15px}
+.wl-it .d{font-size:12px;color:var(--muted);font-family:var(--f-mono)}
+.wl-none{font-size:13px;color:var(--muted);padding:6px 0}
 .open-note{margin:-4px 0 12px;font-size:13px;color:var(--muted);line-height:1.6}
 .open-empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:14px;line-height:1.7}
 .globe-view{position:relative;height:calc(100vh - 110px);min-height:520px;border-radius:14px;overflow:hidden;border:1px solid #1d2a44;background:radial-gradient(900px 600px at 60% 60%,#0c1a33,#03060c 75%);color:#e8edf7}
@@ -999,6 +1010,11 @@ h3{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:0 0 6px;font-we
         <h2 class="sec-h" id="openH">📣 現在可以做的單 <span class="muted" id="openN"></span></h2>
         <p class="open-note">策略剛跳出、價格還在進場價附近的單。要不要做由你自己決定；已經跑遠、已保本或接近止損的單不會出現在這裡。</p>
         <div class="pos-grid" id="openGrid"></div>
+      </section>
+      <section class="pos-sec mem" id="watchSec" aria-labelledby="watchH">
+        <h2 class="sec-h" id="watchH">👀 值得觀察幣種 <span class="muted" id="watchN"></span></h2>
+        <p class="open-note">4H 趨勢明確、正在回檔，等 1H Supertrend 翻回趨勢方向（翻了就是⚡訊號策略的進場訊號）。方向＝4H 趨勢，越靠前離翻向越近。只給方向不給點位，要不要做、怎麼做自己判斷。</p>
+        <div class="wl" id="watchList"></div>
       </section>
       <section class="pos-sec adm" id="posSec" hidden aria-labelledby="posH">
         <h2 class="sec-h" id="posH">持倉中 <span class="muted" id="posN"></span></h2>
