@@ -1351,8 +1351,9 @@ const Coin=(()=>{
   async function load(){
     if(!sym){ $('cvBody').innerHTML='<p class="cv-note">在交易室上方的搜尋框輸入幣種。</p>'; return; }
     $('cvT').textContent=`${sym} 分析`; $('cvBody').innerHTML='<p class="cv-note">分析中…（不在掃描名單的幣要當場抓 K 線，約幾秒）</p>';
-    try{ const r=await fetch('api/coin?sym='+encodeURIComponent(sym),{cache:'no-store'}); const j=await r.json(); if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); if(j.sym===sym) render(j); }
-    catch(e){ $('cvBody').innerHTML=`<p class="cv-note">${esc(e.message)}</p>`; }
+    const want=sym;   // 用名字查（NVDA、EDEN）時伺服器回的是 BingX 代號（NCSKNVDA2USD），所以比對的是「還停在同一個查詢」而不是代號
+    try{ const r=await fetch('api/coin?sym='+encodeURIComponent(want),{cache:'no-store'}); const j=await r.json(); if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); if(sym===want) render(j); }
+    catch(e){ if(sym===want) $('cvBody').innerHTML=`<p class="cv-note">${esc(e.message)}</p>`; }
   }
   addEventListener('resize',()=>{ if(view==='coin'&&document.getElementById('cvChart')) load(); });
   const api={ set:s=>{ sym=norm(s); }, load, open, get sym(){ return sym; } }; window.__coin=api;

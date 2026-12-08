@@ -31,5 +31,7 @@ const coin = require('../src/coin');
   assert(!b.scanned);
   await assert.rejects(() => coin.analyze('NOPE', scanner, {}), e => e.code === 404, '找不到的幣 404');
   await coin.analyze('TINY', scanner, {}); assert.strictEqual(fetched, 2, '3 分鐘內同一支幣用快取');
+  const nv = await coin.analyze('aapl', scanner, {});   // 用 App 上的名字查美股代幣
+  assert.strictEqual(nv.sym, 'NCSKAAPL2USD', '名字要換成 BingX 代號去抓 K 線'); assert.strictEqual(nv.name, 'AAPL'); assert.strictEqual(nv.stock, true);
   console.log(`幣種分析測試通過（SOL ${a.verdict.verdict} ${a.verdict.score} 分、TINY ${b.verdict.verdict} ${b.verdict.score} 分）`);
 })().catch(e => { console.error(e); process.exit(1); });
