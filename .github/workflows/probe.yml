@@ -1,0 +1,32 @@
+name: probe
+on: { push: { branches: [probe-symbols] } }
+permissions: { contents: write }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: |
+          cat > probe.js <<'JS'
+          const b = require('./src/bingx'); const coin = require('./src/coin');
+          (async () => {
+            const out = [];
+            try { const c = await b.getContracts(); out.push('contracts ' + c.length); const t = await b.getTickers(); out.push('tickers ' + t.length);
+              const ct = new Set(c); out.push('tickers in contracts ' + t.filter(x => ct.has(x.symbol)).length);
+              const raw = await fetch('https://open-api.bingx.com/openApi/swap/v2/quote/contracts').then(r => r.json());
+              const all = raw.data || []; out.push('raw contracts ' + all.length);
+              const st = {}; for (const x of all) st[x.status] = (st[x.status] || 0) + 1; out.push('status counts ' + JSON.stringify(st));
+              out.push('sample raw ' + JSON.stringify(all.find(x => /NVDA/.test(x.symbol)) || null));
+              out.push('NVDA-like ' + all.filter(x => /NVDA|TSLA|AAPL/.test(x.symbol)).map(x => x.symbol + ':' + x.status).join(','));
+              const L = await coin.symbols({}); out.push('search list ' + L.length + ' last10 ' + L.slice(-10).map(x => x.sym).join(','));
+              out.push('ranks 60-80 ' + L.slice(60, 80).map(x => x.sym).join(','));
+            } catch (e) { out.push('ERR ' + e.stack); }
+            require('fs').writeFileSync('probe.txt', out.join('\n')); console.log(out.join('\n'));
+          })();
+          JS
+          node probe.js
+      - run: |
+          git config user.name bot; git config user.email bot@x
+          git add probe.txt; git commit -m probe; git push
