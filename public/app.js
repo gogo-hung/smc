@@ -1245,14 +1245,16 @@ const Coin=(()=>{
   let list=[], listAt=0, sym=null, sel=0, matches=[];
   async function loadList(){ if(Date.now()-listAt<5*60e3&&list.length) return; try{ const r=await fetch('api/symbols',{cache:'no-store'}); if(r.ok){ list=(await r.json()).list||[]; listAt=Date.now(); } }catch(e){} }
   const norm=q=>q.toUpperCase().replace(/[-_/ ]?USDT$/,'').replace(/[^A-Z0-9]/g,'');
-  function find(q){ q=norm(q); if(!q) return list.slice(0,8); const a=list.filter(x=>x.sym.startsWith(q)), b=list.filter(x=>!x.sym.startsWith(q)&&x.sym.includes(q)); return [...a,...b].slice(0,8); }
+  const keyOf=x=>(x.name||x.sym).replace(/[^A-Z0-9]/g,'');   // App 上的名字（NVDA、EDEN），沒有就用代號
+  function find(q){ q=norm(q); if(!q) return list.filter(x=>!x.stock).slice(0,8); const hit=(x,f)=>f(keyOf(x))||f(x.sym);
+    const a=list.filter(x=>hit(x,k=>k===q)), b=list.filter(x=>!a.includes(x)&&hit(x,k=>k.startsWith(q))), c=list.filter(x=>!a.includes(x)&&!b.includes(x)&&hit(x,k=>k.includes(q))); return [...a,...b,...c].slice(0,8); }
   function showList(){ const q=$('coinQ').value; matches=find(q); sel=0; const box=$('coinList'); box.hidden=false;
-    box.innerHTML=!list.length?'<div class="empty">幣種清單載入中…</div>':matches.length? matches.map((x,i)=>`<button type="button" role="option" data-s="${esc(x.sym)}" aria-selected="${i===sel}"><span><b>${esc(x.sym)}</b>${x.scanned?'<span class="tagc">推播名單</span>':''}</span><span class="px">${fp(x.price)}</span><span class="px" style="color:${x.chg>=0?'var(--long)':'var(--short)'}">${x.chg>=0?'+':''}${(+x.chg).toFixed(2)}%</span></button>`).join('') : `<div class="empty">BingX 找不到「${esc(norm(q))}」</div>`; }
+    box.innerHTML=!list.length?'<div class="empty">幣種清單載入中…</div>':matches.length? matches.map((x,i)=>`<button type="button" role="option" data-s="${esc(keyOf(x))}" aria-selected="${i===sel}"><span><b>${esc(x.name||x.sym)}</b>${x.stock?'<span class="tagc" style="background:var(--raise);color:var(--muted)">美股／商品</span>':x.scanned?'<span class="tagc">推播名單</span>':''}</span><span class="px">${fp(x.price)}</span><span class="px" style="color:${x.chg>=0?'var(--long)':'var(--short)'}">${x.chg>=0?'+':''}${(+x.chg).toFixed(2)}%</span></button>`).join('') : `<div class="empty">BingX 找不到「${esc(norm(q))}」</div>`; }
   function hl(){ $('coinList').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-selected',i===sel)); }
   function open(s){ $('coinList').hidden=true; $('coinQ').value=''; $('coinQ').blur(); sym=norm(s); go('coin/'+sym); }
   $('coinQ').addEventListener('focus',async()=>{ showList(); await loadList(); if(document.activeElement===$('coinQ')) showList(); });
   $('coinQ').addEventListener('input',showList);
-  $('coinQ').addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){ sel=Math.min(sel+1,matches.length-1); hl(); e.preventDefault(); } else if(e.key==='ArrowUp'){ sel=Math.max(sel-1,0); hl(); e.preventDefault(); } else if(e.key==='Enter'){ const q=norm($('coinQ').value); const m=matches[sel]||(q&&{sym:q}); if(m) open(m.sym); } else if(e.key==='Escape'){ $('coinList').hidden=true; $('coinQ').blur(); } });
+  $('coinQ').addEventListener('keydown',e=>{ if(e.key==='ArrowDown'){ sel=Math.min(sel+1,matches.length-1); hl(); e.preventDefault(); } else if(e.key==='ArrowUp'){ sel=Math.max(sel-1,0); hl(); e.preventDefault(); } else if(e.key==='Enter'){ const q=norm($('coinQ').value); const m=matches[sel]; if(m) open(keyOf(m)); else if(q) open(q); } else if(e.key==='Escape'){ $('coinList').hidden=true; $('coinQ').blur(); } });
   $('coinList').addEventListener('mousedown',e=>{ const b=e.target.closest('button[data-s]'); if(!b) return; e.preventDefault(); open(b.dataset.s); });
   $('coinQ').addEventListener('blur',()=>setTimeout(()=>$('coinList').hidden=true,150));
   $('cvBack').onclick=()=>go('room');
@@ -1276,12 +1278,12 @@ const Coin=(()=>{
     const rsiTxt=r=>r>70?'超買':r<30?'超賣':r>=55?'偏強':r<=45?'偏弱':'中性';
     const row=(n,val,txt)=>`<tr><td>${n}</td><td class="v">${val}</td><td>${txt}</td></tr>`;
     const st=a.strategies;
-    $('cvT').textContent=`${a.sym} 分析`; $('cvAt').textContent=`${ago(a.at)}更新・規則打分，不是投資建議`;
+    $('cvT').textContent=`${a.name||a.sym} 分析`; $('cvAt').textContent=`${ago(a.at)}更新・規則打分，不是投資建議`;
     $('cvBody').innerHTML=`
-      <div class="cv-head"><h2>${esc(a.sym)}<span class="muted" style="font-size:15px;font-weight:500">／USDT 永續</span></h2><span class="p">${fp(a.price)}</span>
+      <div class="cv-head"><h2>${esc(a.name||a.sym)}<span class="muted" style="font-size:15px;font-weight:500">／USDT 永續${a.stock?'・美股／商品代幣':''}</span></h2><span class="p">${fp(a.price)}</span>
         <span style="color:${col(b.chg24)};font-family:var(--f-mono);font-weight:700">${b.chg24==null?'':sg(b.chg24)+(+b.chg24).toFixed(2)+'%（24h）'}</span>
-        <span class="chip">${a.scanned?'✓ 在策略掃描名單':'前 60 名以外：只觀察、不推播'}</span></div>
-      ${a.short?`<p class="cv-note">⚠ ${esc(a.short)}</p>`:''}
+        <span class="chip">${a.stock?'美股／商品：只看分析、不推播':a.scanned?'✓ 在策略掃描名單':'前 60 名以外：只觀察、不推播'}</span></div>
+      ${a.stock?`<p class="cv-note">ℹ️ 這是 BingX 的美股／商品／外匯代幣，只提供技術分析，不在策略掃描和推播範圍（策略只用加密貨幣回測過）。美股休市時沒有成交，K 線會有平盤或跳空，指標參考性比較低。</p>`:''}${a.short?`<p class="cv-note">⚠ ${esc(a.short)}</p>`:''}
       <div class="cv-grid">
         <div class="cv-card"><h3>綜合判斷</h3>
           <div class="cv-verdict"><b style="color:${vc}">${v.verdict}</b><span class="mono muted">${sg(v.score)}${v.score} 分（滿分 ±${v.max}）</span></div>
@@ -1311,7 +1313,7 @@ const Coin=(()=>{
           <div class="${st.signal.state==='trigger'?'on':''}"><b>⚡ 訊號策略</b><br>${esc(st.signal.txt)}</div>
         </div>
         ${a.positions.length?`<h3 style="margin-top:14px">目前持倉</h3>${a.positions.map(p=>`<div style="font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)">${p.model==='signal'?'⚡ 訊號':'📈 趨勢'}・<b style="color:${p.dir>0?'var(--long)':'var(--short)'}">${p.dir>0?'多':'空'}</b>・進場 ${fp(p.entry)}・止損 ${fp(p.stop)}${p.be?'（已保本）':''}・${p.model==='signal'?'止盈':'TP1'} ${fp(p.tp)}</div>`).join('')}`:''}
-        ${a.scanned?'':'<p class="cv-note" style="margin-top:12px">這支幣在成交額前 60 名以外。回測顯示冷門幣讓兩個策略都變差（滑價大、容易插針），所以條件成立也不會建單或推播，上面的狀態只供參考。</p>'}
+        ${a.scanned||a.stock?'':'<p class="cv-note" style="margin-top:12px">這支幣在成交額前 60 名以外。回測顯示冷門幣讓兩個策略都變差（滑價大、容易插針），所以條件成立也不會建單或推播，上面的狀態只供參考。</p>'}
         </div>
       </div>
       <p class="cv-note">⚠️ 以上是用固定規則整理指標，並不構成任何投資建議。分數只代表目前各指標的方向，不代表接下來一定會漲或跌。</p>`;

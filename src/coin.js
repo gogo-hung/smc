@@ -29,10 +29,14 @@ const coinCache = new Map();   // sym → { at, data }
 async function symbols(scannerState) {
   if (Date.now() - symCache.at < 5 * 60e3 && symCache.list.length) return symCache.list;
   const [contracts, tickers] = await Promise.all([bingx.getContracts(), bingx.getTickers()]);
+  const names = await (bingx.getContractNames ? bingx.getContractNames().catch(() => ({})) : {});
   const live = new Set(contracts), scanned = new Set(Object.entries((scannerState && scannerState.market) || {}).filter(([, m]) => !m.watchOnly).map(([k]) => k));   // 前 N 名（會推播）
-  const list = tickers.filter(t => live.has(t.symbol) && !isTradfi(t.symbol))
-    .sort((a, b) => b.quoteVolume - a.quoteVolume)
-    .map((t, i) => ({ sym: t.symbol.replace(/-USDT$/, ''), price: t.last, chg: t.change, vol: t.quoteVolume, rank: i + 1, scanned: scanned.has(t.symbol.replace(/-USDT$/, '')) }));
+  // 加密貨幣照成交額排名；美股、指數、商品、外匯（NC 開頭）也放進搜尋，只能看分析、不掃描不推播（stock: true）
+  const cr = tickers.filter(t => live.has(t.symbol) && !isTradfi(t.symbol)).sort((a, b) => b.quoteVolume - a.quoteVolume);
+  const tf = tickers.filter(t => live.has(t.symbol) && isTradfi(t.symbol)).sort((a, b) => b.quoteVolume - a.quoteVolume);
+  const item = (t, i, stock) => { const sym = t.symbol.replace(/-USDT$/, ''), name = String(names[t.symbol] || sym).replace(/-USDT$/, '').toUpperCase();
+    return { sym, name, price: t.last, chg: t.change, vol: t.quoteVolume, rank: stock ? null : i + 1, scanned: scanned.has(sym), ...(stock ? { stock: true } : {}) }; };
+  const list = [...cr.map((t, i) => item(t, i, false)), ...tf.map((t, i) => item(t, i, true))];
   symCache = { at: Date.now(), list };
   return list;
 }
@@ -84,7 +88,9 @@ async function analyze(sym, scannerState, trackerState) {
   sym = String(sym || '').toUpperCase().replace(/[-_/]?USDT$/, '').replace(/[^A-Z0-9]/g, '');
   if (!sym) throw Object.assign(new Error('請輸入幣種'), { code: 400 });
   const c = coinCache.get(sym); if (c && Date.now() - c.at < 3 * 60e3) return withPositions(c.data, sym, trackerState);
-  const list = await symbols(scannerState), info = list.find(x => x.sym === sym);
+  const list = await symbols(scannerState), clean = n => n.replace(/[^A-Z0-9]/g, '');
+  const info = list.find(x => x.sym === sym) || list.find(x => clean(x.name) === sym);   // 代號或 App 名字都可以（NVDA → NCSKNVDA2USD）
+  if (info) sym = info.sym;
   if (!info) throw Object.assign(new Error(`BingX 找不到 ${sym}-USDT 永續合約`), { code: 404 });
   const m = scannerState && scannerState.market && scannerState.market[sym];
   let h1 = m && m.ltf, h4 = m && m.htf;
@@ -93,6 +99,7 @@ async function analyze(sym, scannerState, trackerState) {
   const btc = scannerState && scannerState.market && scannerState.market.BTC, b4 = btc && btc.htf, btcChg7 = b4 && b4.length > 42 ? (b4[b4.length - 1].c / b4[b4.length - 43].c - 1) * 100 : null;
   const fund = scannerState && scannerState.ctx && scannerState.ctx.funding ? scannerState.ctx.funding[sym] : undefined;
   const data = analyzeBars(sym, h1, h4, { price: info.price, chg24: info.chg, vol24: info.vol, rank: info.rank, funding: fund, btcChg7, scanned: info.scanned });
+  data.name = info.name; data.stock = !!info.stock;
   data.short = h4.length < 210 ? '上市時間短，4H K 線不到 210 根，長期指標（EMA200、策略）參考性低' : null;
   coinCache.set(sym, { at: Date.now(), data }); if (coinCache.size > 200) coinCache.delete(coinCache.keys().next().value);
   return withPositions(data, sym, trackerState);

@@ -28,12 +28,14 @@ let contractsCache = { at: 0, list: [] };
 async function getContracts() {
   if (Date.now() - contractsCache.at < 3600e3 && contractsCache.list.length) return contractsCache.list;
   const data = await get('/openApi/swap/v2/quote/contracts');
-  const list = (data || [])
-    .filter(c => /-USDT$/.test(c.symbol) && (c.status === undefined || +c.status === 1))
-    .map(c => c.symbol);
-  contractsCache = { at: Date.now(), list };
+  const live = (data || []).filter(c => /-USDT$/.test(c.symbol) && (c.status === undefined || +c.status === 1));
+  const list = live.map(c => c.symbol), names = {};
+  for (const c of live) if (c.displayName) names[c.symbol] = String(c.displayName).replace(/-USDT$/, '');   // App 上看到的名字（NCSKNVDA2USD-USDT → NVDA、OPENEDEN-USDT → EDEN）
+  contractsCache = { at: Date.now(), list, names };
   return list;
 }
+// 合約在 BingX App 上顯示的名字：{ 'NCSKNVDA2USD-USDT': 'NVDA', ... }
+async function getContractNames() { await getContracts(); return contractsCache.names || {}; }
 
 // 24h 行情：用成交額挑出流動性夠的幣
 async function getTickers() {
@@ -103,4 +105,4 @@ async function pool(items, worker, n = cfg.CONCURRENCY) {
   return out;
 }
 
-module.exports = { getContracts, getTickers, getKlines, getKlinesRange, getFunding, pool, INTERVAL_MS };
+module.exports = { getContracts, getContractNames, getTickers, getKlines, getKlinesRange, getFunding, pool, INTERVAL_MS };
