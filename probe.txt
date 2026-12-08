@@ -1,0 +1,9 @@
+contracts 1297
+tickers 1346
+tickers in contracts 1297
+raw contracts 1357
+status counts {"1":1346,"25":11}
+sample raw {"contractId":"101963","symbol":"NCSKNVDA2USD-USDT","size":"0.001","quantityPrecision":3,"pricePrecision":2,"feeRate":0.0005,"makerFeeRate":0.0002,"takerFeeRate":0.0005,"tradeMinLimit":0,"tradeMinQuantity":0.016,"tradeMinUSDT":2,"currency":"USDT","asset":"NCSKNVDA2USD","status":1,"apiStateOpen":"true","apiStateClose":"true","ensureTrigger":false,"triggerFeeRate":"0.00200000","brokerState":false,"launchTime":1763024400000,"maintainTime":0,"offTime":0,"displayName":"NVDA-USDT"}
+NVDA-like NCSKTSLA2USD-USDT:1,NCSKAAPL2USD-USDT:1,NCSKNVDA2USD-USDT:1
+search list 545 last10 OFC,1INCH,WAVES,MONTRA,CVX,XCN,PEARL,CYBERLEEK,DNA,BREV
+ranks 60-80 AZTEC,XMR,KERNEL,JUP,KAS,APE,LIGHTER,WIF,MORPHO,ICEBERG,FF,TRUST,MOVR,XPL,ICNT,ELSA,TRX,CP,FHE,ZK
