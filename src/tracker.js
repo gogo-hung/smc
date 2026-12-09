@@ -228,9 +228,13 @@ const isOpen = s => s.status === 'pending' || s.status === 'filled';
 const pct = (a, b) => `${(Math.abs(a - b) / b * 100).toFixed(2)}%`;
 const head = (sym, dir) => `📈趨勢策略｜${sym}USDT　${dir > 0 ? '多' : '空'}`;
 const sHead = (sym, dir) => `⚡訊號策略｜${sym}USDT　${dir > 0 ? '多' : '空'}`;
-const COLD_LINE = '🧊 冷門幣（成交額前 60 名以外）：回測表現比熱門幣差、滑價大、容易插針，建議小倉或跳過；這筆不列入成績單';
+const COLD_LINE = '🧊 冷門幣：滑價大、易插針，建議小倉（不列入成績單）';
+const SHORT_NOTE = '⚠️ 僅供記錄參考，非投資建議';
 const DISCLAIMER = '⚠️以上內容僅供個人投資記錄使用，並不構成任何形式的投資建議或財務建議';
 // 倉位範例：本金 1000U、每筆風險 1%（虧 10U）；保證金放定損的 2 倍，才不會比止損先爆倉
+// 新訊號推播用的精簡倉位行：本金 1000U、風險 1%
+const sizeShort = (entry, stop) => { const dist = Math.abs(entry - stop) / entry; if (!(dist > 0)) return null; const notional = 10 / dist, lev = notional / 20;
+  return lev > 50 ? `倉位　止損太近（${(dist * 100).toFixed(2)}%），建議跳過` : `倉位　${Math.round(notional)}U（約 ${Math.max(1, Math.ceil(lev))} 倍，打到止損虧 10U）`; };
 const sizeLine = (entry, stop) => { const dist = Math.abs(entry - stop) / entry; if (!(dist > 0)) return null; const notional = 10 / dist, lev = notional / 20;
   return lev > 50 ? `💰 止損只有 ${(dist * 100).toFixed(2)}%，槓桿要開到 ${Math.ceil(lev)} 倍以上，建議跳過` : `💰 倉位範例（本金 1000U、風險 1%）：倉位 ${Math.round(notional)}U、保證金至少 20U（約 ${Math.max(1, Math.ceil(lev))} 倍，放越多槓桿越低），打到止損虧 10U`; };
 async function onTrend(market) {
@@ -253,13 +257,13 @@ async function onTrend(market) {
     state.signals.push(sig); changed = true;
     sig.tp1 = entry + dir * risk;   // TP1＝1R：到了推通知，自己決定出場或移保本；成績單照原策略（移動止損）算
     await emit('signal', head(sym, dir), [
-      `進場: ${fp(entry)}`,
-      `TP1: ${fp(sig.tp1)}（可選擇出場，或把止損移到開倉價）`,
-      `TP2: 移動止損出場（持倉後${dir > 0 ? '最高' : '最低'}價${dir > 0 ? '回落' : '反彈'} 3 倍 ATR＝${fp(3 * a.atr)}）`,
-      `止損: ${fp(stop0)}`,
-      sizeLine(entry, stop0),
+      `進場　${fp(entry)}`,
+      `止損　${fp(stop0)}（${pct(stop0, entry)}）`,
+      `TP1　${fp(sig.tp1)}（1R：可先出場或移保本）`,
+      `之後　移動止損，${dir > 0 ? '從最高價回落' : '從最低價反彈'} ${fp(3 * a.atr)} 出場`,
+      sizeShort(entry, stop0),
       ...(sig.cold ? [COLD_LINE] : []),
-      DISCLAIMER,
+      SHORT_NOTE,
     ], { sym, noLink: true });
   }
   // 2. 追蹤持倉：用已收盤的 1H
@@ -308,14 +312,13 @@ async function onSignal(market) {
     if (m.watchOnly) Object.assign(sig, { cold: true, extra: true });
     state.signals.push(sig); changed = true;
     await emit('signal', sHead(sym, o.dir), [
-      `進場: ${fp(entry)}`,
-      `止盈: ${fp(o.tp)}（3R）`,
-      `保本: 到 ${fp(o.beTrig)} 時，止損移到開倉價 ${fp(o.bePx)}（含手續費）`,
-      `止損: ${fp(o.stop)}（距離 ${pct(o.stop, entry)}）`,
-      sizeLine(entry, o.stop),
-      '💡 進場、止盈盡量掛限價單，手續費可省一半以上',
+      `進場　${fp(entry)}`,
+      `止損　${fp(o.stop)}（${pct(o.stop, entry)}）`,
+      `止盈　${fp(o.tp)}（3R）`,
+      `保本　到 ${fp(o.beTrig)} → 止損移到 ${fp(o.bePx)}`,
+      sizeShort(entry, o.stop),
       ...(sig.cold ? [COLD_LINE] : []),
-      DISCLAIMER,
+      SHORT_NOTE,
     ], { sym, noLink: true });
   }
   for (const s of state.signals) {
