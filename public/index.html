@@ -177,7 +177,10 @@ body{margin:0}
 .ocard .st{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
 .ocard .st.ok{background:color-mix(in srgb,var(--long) 18%,transparent);color:var(--long)}
 .ocard .st.sm{background:color-mix(in srgb,var(--watch) 20%,transparent);color:var(--watch)}
-.ocard .lv3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ocard .lv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ocard .lv3>span{min-width:0}
+.ocard .lv3.m .v{font-size:14.5px}.ocard .lv3.s .v{font-size:12px;letter-spacing:-.03em}
+.ocard .lv3 .v{overflow-wrap:anywhere}
 .ocard .lv3 .k{font-size:11.5px;color:var(--muted)}
 .ocard .lv3 .v{font-family:var(--f-mono);font-size:17px;font-weight:700;margin-top:2px}
 .ocard .lv3 .s .v{color:var(--short)} .ocard .lv3 .t .v{color:var(--long)}

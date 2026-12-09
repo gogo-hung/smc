@@ -1025,9 +1025,10 @@ const enterD=p=>{ const risk=Math.abs(p.entry-p.stop0)||1; return p.dir*((nowPx(
 // 交易室精簡卡：幣、方向、狀態標籤＋進場／止損／止盈；倉位、邏輯等說明點進去看
 function ocardHTML(p){
   const d=enterD(p), ok=d<=0.3, px=nowPx(p.sym)||posPx(p), tp=p.model==='signal'?p.tp:p.tp1, a=ageTxt(p);
+  const ln=Math.max(...[p.entry,p.stop,tp].map(v=>String(fp(v)).length));   // 小數位很長的幣（0.007640）字縮小，不讓數字跑出卡片
   return `<button type="button" class="ocard ${p.dir>0?'L':'S'}" data-sym="${esc(p.sym)}"><span class="hd"><span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:18px">${esc(p.sym)}</b><span class="dir ${p.dir>0?'L':'S'}">${p.dir>0?'多':'空'}</span>${p.cold?'<span title="成交額前 60 名以外的冷門幣，回測表現較差、建議小倉" style="font-size:12px;color:var(--muted)">🧊 冷門</span>':''}</span><span class="ago">${a?a+'前':''}</span></span>
     <span class="sub"><span class="st ${ok?'ok':'sm'}">${ok?'可進場':'小倉／掛回踩'}</span><span class="muted mono">現價 ${fp(px)}・${d>=0?'+':''}${d.toFixed(2)}R</span></span>
-    <span class="lv3"><span><span class="k">進場</span><div class="v">${fp(p.entry)}</div></span><span class="s"><span class="k">止損</span><div class="v">${fp(p.stop)}</div></span><span class="t"><span class="k">${p.model==='signal'?'止盈':'TP1'}</span><div class="v">${fp(tp)}</div></span></span>
+    <span class="lv3 ${ln>9?'s':ln>7?'m':''}"><span><span class="k">進場</span><div class="v">${fp(p.entry)}</div></span><span class="s"><span class="k">止損</span><div class="v">${fp(p.stop)}</div></span><span class="t"><span class="k">${p.model==='signal'?'止盈':'TP1'}</span><div class="v">${fp(tp)}</div></span></span>
     <span class="more">查看詳情</span></button>`;
 }
 function renderPositions(){
