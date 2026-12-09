@@ -234,7 +234,8 @@ const DISCLAIMER = '⚠️以上內容僅供個人投資記錄使用，並不構
 // 倉位範例：本金 1000U、每筆風險 1%（虧 10U）；保證金放定損的 2 倍，才不會比止損先爆倉
 // 新訊號推播用的精簡倉位行：本金 1000U、風險 1%
 const sizeShort = (entry, stop) => { const dist = Math.abs(entry - stop) / entry; if (!(dist > 0)) return null; const notional = 10 / dist, lev = notional / 20;
-  return lev > 50 ? `倉位　止損太近（${(dist * 100).toFixed(2)}%），建議跳過` : `倉位　${Math.round(notional)}U（約 ${Math.max(1, Math.ceil(lev))} 倍，打到止損虧 10U）`; };
+  return lev > 50 ? `💰 止損太近（${(dist * 100).toFixed(2)}%），建議跳過` : `💰 ${Math.round(notional)}U・約 ${Math.max(1, Math.ceil(lev))} 倍（打到止損虧 10U）`; };
+const BAR = '━━━━━━━━━━━━', BRAND = '🏮 聚寶盆｜新機會出爐';
 const sizeLine = (entry, stop) => { const dist = Math.abs(entry - stop) / entry; if (!(dist > 0)) return null; const notional = 10 / dist, lev = notional / 20;
   return lev > 50 ? `💰 止損只有 ${(dist * 100).toFixed(2)}%，槓桿要開到 ${Math.ceil(lev)} 倍以上，建議跳過` : `💰 倉位範例（本金 1000U、風險 1%）：倉位 ${Math.round(notional)}U、保證金至少 20U（約 ${Math.max(1, Math.ceil(lev))} 倍，放越多槓桿越低），打到止損虧 10U`; };
 async function onTrend(market) {
@@ -257,10 +258,12 @@ async function onTrend(market) {
     state.signals.push(sig); changed = true;
     sig.tp1 = entry + dir * risk;   // TP1＝1R：到了推通知，自己決定出場或移保本；成績單照原策略（移動止損）算
     await emit('signal', head(sym, dir), [
-      `進場　${fp(entry)}`,
-      `止損　${fp(stop0)}（${pct(stop0, entry)}）`,
-      `TP1　${fp(sig.tp1)}（1R：可先出場或移保本）`,
-      `之後　移動止損，${dir > 0 ? '從最高價回落' : '從最低價反彈'} ${fp(3 * a.atr)} 出場`,
+      BRAND, BAR,
+      `💎 進場　${fp(entry)}`,
+      `🧱 止損　${fp(stop0)}（${pct(stop0, entry)}）`,
+      `🏆 TP1　${fp(sig.tp1)}（1R，可先出場或鎖住本金）`,
+      `🚀 之後　移動止損，${dir > 0 ? '從最高價回落' : '從最低價反彈'} ${fp(3 * a.atr)} 出場`,
+      BAR,
       sizeShort(entry, stop0),
       ...(sig.cold ? [COLD_LINE] : []),
       SHORT_NOTE,
@@ -312,10 +315,12 @@ async function onSignal(market) {
     if (m.watchOnly) Object.assign(sig, { cold: true, extra: true });
     state.signals.push(sig); changed = true;
     await emit('signal', sHead(sym, o.dir), [
-      `進場　${fp(entry)}`,
-      `止損　${fp(o.stop)}（${pct(o.stop, entry)}）`,
-      `止盈　${fp(o.tp)}（3R）`,
-      `保本　到 ${fp(o.beTrig)} → 止損移到 ${fp(o.bePx)}`,
+      BRAND, BAR,
+      `💎 進場　${fp(entry)}`,
+      `🧱 止損　${fp(o.stop)}（${pct(o.stop, entry)}）`,
+      `🏆 止盈　${fp(o.tp)}（3R）`,
+      `🔐 到 ${fp(o.beTrig)} → 止損移到 ${fp(o.bePx)}，鎖住本金`,
+      BAR,
       sizeShort(entry, o.stop),
       ...(sig.cold ? [COLD_LINE] : []),
       SHORT_NOTE,
