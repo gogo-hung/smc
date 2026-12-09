@@ -236,6 +236,10 @@ const DISCLAIMER = '⚠️以上內容僅供個人投資記錄使用，並不構
 const sizeShort = (entry, stop) => { const dist = Math.abs(entry - stop) / entry; if (!(dist > 0)) return null; const notional = 10 / dist, lev = notional / 20;
   return lev > 50 ? `💰 止損太近（${(dist * 100).toFixed(2)}%），建議跳過` : `💰 ${Math.round(notional)}U・約 ${Math.max(1, Math.ceil(lev))} 倍（打到止損虧 10U）`; };
 const BAR = '━━━━━━━━━━━━', BRAND = '🏮 聚寶盆｜新機會出爐';
+// 後續通知（聚寶盆主題）：標題保留「止盈出場／止損移到開倉價…」等字，notify 靠它決定顏色
+const uTxt = R => `${R >= 0 ? '+' : ''}${(R * 10).toFixed(0)}U`;   // 每筆風險 10U（本金 1000U、1%）
+const EXIT_TXT = { win: ['恭喜收成 🎉', '照計畫出場，獲利入袋'], be: ['保本離場，本金安全', '這筆打平，沒有虧到本金'], loss: ['止損出場，風險在計畫內', '連虧是策略的一部分，照紀律做下一筆就好'] };
+const exitLines = (s, px) => [`🏮 聚寶盆｜${EXIT_TXT[s.status][0]}`, BAR, `💎 進場　${fp(s.entry)}`, `🏁 出場　${fp(px)}`, `📊 結果　${s.R >= 0 ? '+' : ''}${s.R}R（約 ${uTxt(s.R)}）`, BAR, `💡 ${EXIT_TXT[s.status][1]}`, SHORT_NOTE];
 const sizeLine = (entry, stop) => { const dist = Math.abs(entry - stop) / entry; if (!(dist > 0)) return null; const notional = 10 / dist, lev = notional / 20;
   return lev > 50 ? `💰 止損只有 ${(dist * 100).toFixed(2)}%，槓桿要開到 ${Math.ceil(lev)} 倍以上，建議跳過` : `💰 倉位範例（本金 1000U、風險 1%）：倉位 ${Math.round(notional)}U、保證金至少 20U（約 ${Math.max(1, Math.ceil(lev))} 倍，放越多槓桿越低），打到止損虧 10U`; };
 async function onTrend(market) {
@@ -281,16 +285,16 @@ async function onTrend(market) {
       const ex = ev.find(e => e.k === 'exit');
       if (ex) {
         s.status = ex.R > 0.05 ? 'win' : ex.R > -0.05 ? 'be' : 'loss'; s.R = +ex.R.toFixed(2); s.exit = ex.px; s.closedAt = b.t + Q;
-        await emit('result', `${head(s.sym, s.dir)}｜${{ win: `TP2 出場 +${s.R}R`, be: '保本出場 0R', loss: `止損出場 ${s.R}R` }[s.status]}`,
-          [`進場: ${fp(s.entry)}`, `出場: ${fp(ex.px)}`, DISCLAIMER], { sym: s.sym, noLink: true });
+        await emit('result', `${head(s.sym, s.dir)}｜${{ win: `🏆 TP2 出場 +${s.R}R`, be: '🔐 保本出場 0R', loss: `🧱 止損出場 ${s.R}R` }[s.status]}`,
+          exitLines(s, ex.px), { sym: s.sym, noLink: true });
         break;
       }
       if (s.tp1 != null && !s.tp1Hit && b.t >= s.filledAt && (s.dir > 0 ? b.h >= s.tp1 : b.l <= s.tp1)) { s.tp1Hit = true;
-        await emit('result', `${head(s.sym, s.dir)}｜到達 TP1`, [`TP1: ${fp(s.tp1)}`, s.be ? `止損已在開倉價 ${fp(s.entry)}，可選擇出場或繼續抱` : `可選擇出場，或把止損移到開倉價 ${fp(s.entry)}`, DISCLAIMER], { sym: s.sym, noLink: true }); }
-      if (ev.some(e => e.k === 'be')) await emit('result', `${head(s.sym, s.dir)}｜止損移到開倉價`, [`止損: ${fp(s.entry)}（1H 結構延續，保本）`, DISCLAIMER], { sym: s.sym, noLink: true });
+        await emit('result', `${head(s.sym, s.dir)}｜🏆 到達 TP1`, ['🏮 聚寶盆｜第一個目標到了', BAR, `🏆 TP1　${fp(s.tp1)}（+1R，約 ${uTxt(1)}）`, `🧱 止損　${fp(s.stop)}`, BAR, s.be ? `👉 止損已在開倉價，可以先出一部分，剩下繼續抱` : `👉 可以先出一部分，或把止損改到開倉價 ${fp(s.entry)} 鎖住本金`, SHORT_NOTE], { sym: s.sym, noLink: true }); }
+      if (ev.some(e => e.k === 'be')) await emit('result', `${head(s.sym, s.dir)}｜🔐 止損移到開倉價`, ['🏮 聚寶盆｜本金鎖住了', BAR, `🧱 新止損　${fp(s.entry)}（開倉價）`, '📌 原因　1H 結構延續，已賺 0.5R 以上', BAR, `👉 到交易所把止損改到 ${fp(s.entry)}，之後最差打平`, SHORT_NOTE], { sym: s.sym, noLink: true });
       const tr = ev.find(e => e.k === 'trail');
       if (tr) { const lockR = (s.stop - s.entry) * s.dir / risk;   // 移動止損：第一次過開倉價推一次，之後每多鎖 1R 推一次
-        if (lockR >= 0 && lockR - s.lastTrailR >= 1) { s.lastTrailR = lockR; await emit('result', `${head(s.sym, s.dir)}｜移動止損`, [`止損: ${fp(s.stop)}（已鎖住 +${lockR.toFixed(2)}R）`, DISCLAIMER], { sym: s.sym, noLink: true }); } }
+        if (lockR >= 0 && lockR - s.lastTrailR >= 1) { s.lastTrailR = lockR; await emit('result', `${head(s.sym, s.dir)}｜🚀 移動止損`, ['🏮 聚寶盆｜利潤再往上鎖', BAR, `🧱 新止損　${fp(s.stop)}`, `💰 已鎖住　+${lockR.toFixed(2)}R（約 ${uTxt(lockR)}）`, BAR, `👉 到交易所把止損改到 ${fp(s.stop)}，讓利潤繼續跑`, SHORT_NOTE], { sym: s.sym, noLink: true }); } }
     }
   }
   return changed;
@@ -335,11 +339,11 @@ async function onSignal(market) {
       const ev = SIGNAL.step(s, b), ex = ev.find(e => e.k === 'exit');
       if (ex) {
         s.status = ex.why === 'win' ? 'win' : ex.why === 'be' ? 'be' : 'loss'; s.R = +ex.R.toFixed(2); s.exit = ex.px; s.closedAt = b.t + Q;
-        await emit('result', `${sHead(s.sym, s.dir)}｜${{ win: `止盈出場 +${s.R}R`, be: '保本出場 0R', loss: `止損出場 ${s.R}R` }[s.status]}`,
-          [`進場: ${fp(s.entry)}`, `出場: ${fp(ex.px)}`, DISCLAIMER], { sym: s.sym, noLink: true });
+        await emit('result', `${sHead(s.sym, s.dir)}｜${{ win: `🏆 止盈出場 +${s.R}R`, be: '🔐 保本出場 0R', loss: `🧱 止損出場 ${s.R}R` }[s.status]}`,
+          exitLines(s, ex.px), { sym: s.sym, noLink: true });
         break;
       }
-      if (ev.some(e => e.k === 'be')) await emit('result', `${sHead(s.sym, s.dir)}｜止損移到開倉價`, [`已賺到 ${(SIGNAL.P.beAt * SIGNAL.P.rr).toFixed(1)}R`, `止損: ${fp(s.stop)}（開倉價＋手續費，保本）`, `止盈: ${fp(s.tp)} 不變`, DISCLAIMER], { sym: s.sym, noLink: true });
+      if (ev.some(e => e.k === 'be')) await emit('result', `${sHead(s.sym, s.dir)}｜🔐 止損移到開倉價`, ['🏮 聚寶盆｜本金鎖住了', BAR, `🧱 新止損　${fp(s.stop)}（開倉價＋手續費）`, `🏆 止盈　　${fp(s.tp)}（不變）`, `💰 已賺到　+${(SIGNAL.P.beAt * SIGNAL.P.rr).toFixed(1)}R`, BAR, `👉 到交易所把止損改到 ${fp(s.stop)}，之後最差打平`, SHORT_NOTE], { sym: s.sym, noLink: true });
     }
   }
   return changed;
