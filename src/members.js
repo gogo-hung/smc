@@ -6,7 +6,7 @@ const store = require('./store');
 
 const DAY = 86400e3, SESSION_DAYS = 30;
 const SUPER_USER = 'admin';
-const SUPER_HASH = process.env.SUPER_ADMIN_HASH || '23c804aa912c2afeddea9cb2e5888c0c:d9a57baabc9279142ad3a38f364d02e9038e393db33d079896f7c5c1db33dfda';
+const SUPER_HASH = process.env.SUPER_ADMIN_HASH || '52efa8812cf7007bcc5e6256840bfaab:79ab87f4f7f9b89bb7b491a7d3f2f3ad7be083b66b09e89a7806e4811d825e0c';
 const state = { members: {}, sessions: {}, loaded: false };
 const tries = new Map();   // 登入失敗次數（每個 IP）
 
