@@ -215,7 +215,7 @@ function renderTrade(r){
     ? `4H 是${L?'多':'空'}頭趨勢（EMA50 在 EMA200 ${L?'上':'下'}方、收盤在 EMA50 ${L?'上':'下'}方），價格先${L?'回檔':'反彈'}，接著 1H Supertrend 翻回${L?'多':'空'}方向，代表${L?'回檔':'反彈'}結束、趨勢重新開始，所以在 1H 收盤後${L?'做多':'做空'}。`
     : `4H 是${L?'多':'空'}頭趨勢，MACD 柱剛翻成${L?'正':'負'}（動能轉向趨勢方向），而且成交量放大到均量 1.5 倍以上，所以在 4H 收盤後${L?'做多':'做空'}。`;
   const exit=sig
-    ? `止損放在 Supertrend 線外；止盈是 3R。價格走到 ${fp(p.beTrig||p.entry+p.dir*1.8*risk)}（+1.8R）時，止損移到開倉價，之後最差打平。`
+    ? (p.beTrig!=null ? `止損放在 Supertrend 線外；止盈是 ${((p.tp-p.entry)*p.dir/risk).toFixed(0)}R。價格走到 ${fp(p.beTrig)} 時，止損移到開倉價，之後最差打平。` : `止損放在 Supertrend 線外；止盈是 ${((p.tp-p.entry)*p.dir/risk).toFixed(0)}R（1:1），不移保本，打到止盈或止損就出場。`)
     : `止損是 2 倍 ATR；到 TP1（1R）可以先出一部分或把止損移到開倉價；剩下的用移動止損（最高價回落 3 倍 ATR）抱到趨勢結束。`;
   box.innerHTML=`<h3>📌 這筆單（${sig?'⚡訊號策略':'📈趨勢策略'}・${L?'做多':'做空'}）</h3>
     <p><b>為什麼進場：</b>${why}</p><p><b>怎麼出場：</b>${exit}</p>
@@ -945,7 +945,7 @@ function renderSig(){
   const view=all.filter(a=>a.state==='trigger'&&!posSyms.has(a.sym)).sort((a,b)=>a.sym.localeCompare(b.sym));
   $('bgS').textContent=`背景監控 ${all.length} 個・${all.filter(a=>a.state==='watch').length} 個在等翻向`;
   const trig=new Set(view.map(a=>a.sym)); if(prevSig){ [...trig].filter(x=>!prevSig.has(x)).forEach(x=>{ const a=view.find(y=>y.sym===x); showToast(`⚡ ${x} ${a.trend>0?'做多':'做空'}：1H Supertrend 翻向`); }); } prevSig=trig;
-  $('sigRule').textContent=`止盈 3R・賺到 1.8R 止損移到開倉價・訊號全部推播（目前持倉 ${pos.length} 筆，成績單只算同時 5 筆）・不限持倉時間`;
+  $('sigRule').textContent=`止盈 1R（1:1）・不移保本・前 100 名推播（目前持倉 ${pos.length} 筆，成績單只算同時 5 筆）・不限持倉時間`;
   const Rtxt=v=>`<b style="color:${v>=0?'var(--long)':'var(--short)'}">${v>=0?'+':''}${v.toFixed(2)}R</b>`;
   $('sigRows').innerHTML=view.map(a=>{ const p=pos.find(x=>x.sym===a.sym), d=p?p.dir:a.trend, ser=DataSource.series[a.sym]||[], last=ser.length?ser[ser.length-1].c:a.close;
     const kind=p?'pos':a.state, cls={pos:'trigger',trigger:'trigger',watch:'watch',running:'',idle:'idle'}[kind];
@@ -960,7 +960,7 @@ function renderSig(){
     if(p){ const risk=Math.abs(p.entry-p.stop0)||1, r=p.dir*(last-p.entry)/risk;
       bottom=`<div class="kv"><div><span>進場</span><b>${fp(p.entry)}</b></div><div><span>目前</span>${Rtxt(r)}</div><div><span>${p.be?'保本':'止損'}</span><b>${fp(p.stop)}</b></div><div><span>止盈</span><b>${fp(p.tp)}</b></div></div>`; }
     else if(kind==='trigger'&&a.risk){ const e=a.close, dd=a.sig||a.trend;
-      bottom=chase(dd,e,a.risk,nowPx(a.sym),e+dd*3*a.risk)+sizeTxt(e,e-dd*a.risk)+`<div class="kv"><div><span>進場</span><b>${fp(e)}</b></div><div><span>止盈</span><b>${fp(e+dd*3*a.risk)}</b></div><div><span>止損</span><b>${fp(e-dd*a.risk)}</b></div><div><span>保本</span><b>${fp(e+dd*1.8*a.risk)}</b></div></div>`; }
+      bottom=chase(dd,e,a.risk,nowPx(a.sym),e+dd*SIG_RR*a.risk)+sizeTxt(e,e-dd*a.risk)+`<div class="kv"><div><span>進場</span><b>${fp(e)}</b></div><div><span>止盈</span><b>${fp(e+dd*SIG_RR*a.risk)}</b></div><div><span>止損</span><b>${fp(e-dd*a.risk)}</b></div><div><span>保本</span><b>${fp(e+dd*1.8*a.risk)}</b></div></div>`; }
     else bottom=`<div class="miss">${kind==='watch'?`還差：1H Supertrend 翻${a.trend>0?'多':'空'}（差 ${(a.dist||0).toFixed(2)} ATR）`:kind==='running'?'已經順勢，等下一次回檔後再翻向':'4H 沒有明確趨勢（EMA50 / 200 不同向）'}</div>`;
     return `<div class="card ${cls}" data-s="${esc(a.sym)}" role="option" tabindex="0" aria-selected="${a.sym===selected}">
       <div class="hd"><b>${esc(a.sym)}</b>${dir}<span class="status ${cls}">${stTxt}</span></div>
@@ -1008,6 +1008,7 @@ function renderRisk(ps){
     <p class="msg ${lv}">${msg}</p>`;
 }
 // 持倉卡（管理員「持倉與看板」看全部；交易室只放還能進場的單＝「現在可以做的單」）
+const SIG_RR=1;   // 訊號策略止盈幾 R（跟 src/signal.js 的 P.rr 一致）
 const posPx=p=>{ const s=DataSource.series[p.sym]; return s&&s.length?s[s.length-1].c:p.entry; };
 function canEnter(p){ const risk=Math.abs(p.entry-p.stop0)||1, px=nowPx(p.sym)||posPx(p), d=p.dir*(px-p.entry)/risk, slR=p.dir*(p.stop-p.entry)/risk;
   return !p.be && slR<0 && d>-0.5 && d<=0.5; }

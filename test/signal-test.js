@@ -48,25 +48,25 @@ const to4h = h1 => { const m = new Map(); for (const b of h1) { const k = Math.f
   assert.strictEqual(tracker.perf().models.signal.open, 5, '實盤表現的持倉不算 extra');
   const s = open[0], entry = h1[cut].c;
   assert(Math.abs(s.stop - (entry - a.risk)) < 1e-9, '止損＝進場 − 止損距離');
-  assert(Math.abs(s.tp - (entry + 3 * a.risk)) < 1e-9, '止盈＝3R');
-  assert(Math.abs(s.beTrig - (entry + 1.8 * a.risk)) < 1e-9, '移保本觸發＝1.8R');
+  assert(Math.abs(s.tp - (entry + a.risk)) < 1e-9, '止盈＝1R（1:1）');
+  assert.strictEqual(s.beTrig, null, '1:1 不移保本');
   assert(pushed.includes('⚡訊號策略｜AUSDT　多'), '要推送訊號策略');
   // 同一根再掃一次不能重複建單
   await tracker.onScan([], market, { trend: false, signal: true });
   assert.strictEqual(tracker.state.signals.filter(x => x.model === 'signal' && x.sym === 'A').length, 1, '同一個訊號只建一次');
 
-  // 2. 追蹤：先漲到 1.8R（移保本）→ 再漲到 3R（止盈）
+  // 2. 追蹤：漲到 1R → 止盈（1:1、不移保本）
   const mk = (t, lo, hi) => ({ t, o: (lo + hi) / 2, h: hi, l: lo, c: (lo + hi) / 2, v: 1 });
-  const r = a.risk, path1 = [...h1, mk(closeT, entry - 0.3 * r, entry + 0.5 * r), mk(closeT + H1, entry + 0.2 * r, entry + 1.9 * r), mk(closeT + 2 * H1, entry + 1.0 * r, entry + 3.2 * r)];
+  const r = a.risk, path1 = [...h1, mk(closeT, entry - 0.3 * r, entry + 0.5 * r), mk(closeT + H1, entry + 0.2 * r, entry + 1.2 * r)];
   Date.now = () => closeT + 4 * H1;
   await tracker.onScan([], { A: { sym: 'A', ltf: path1, htf: h4, price: entry } }, { trend: false, signal: true });
   assert.strictEqual(s.status, 'win', `應該止盈出場（目前 ${s.status}）`);
-  assert.strictEqual(s.R, 3, '止盈＝+3R');
-  assert(pushed.some(t => t.includes('訊號策略') && t.includes('止損移到開倉價')), '要推送移保本');
-  assert(pushed.some(t => t.includes('止盈出場 +3R')), '要推送止盈出場');
+  assert.strictEqual(s.R, 1, '止盈＝+1R');
+  assert(!pushed.some(t => t.includes('AUSDT') && t.includes('止損移到開倉價')), '1:1 不推移保本');
+  assert(pushed.some(t => t.includes('止盈出場 +1R')), '要推送止盈出場');
 
-  // 3. 保本後打回開倉價 → 保本出場（約 0R）；沒保本直接打止損 → −1R
-  const o1 = SIGNAL.open(1, 100, 2);
+  // 3. 舊的 3R 單（有移保本設定）照舊：保本後打回開倉價 → 保本出場（約 0R）；沒保本直接打止損 → −1R
+  const o1 = Object.assign(SIGNAL.open(1, 100, 2), { tp: 106, beTrig: 103.6 });
   SIGNAL.step(o1, mk(0, 99, 103.7));
   assert(o1.be && o1.stop > 100, '碰到 1.8R 後止損移到開倉價＋手續費');
   const ev = SIGNAL.step(o1, mk(1, 99.5, 101));
@@ -77,7 +77,7 @@ const to4h = h1 => { const m = new Map(); for (const b of h1) { const k = Math.f
 
   const st = tracker.stats(); assert(st.byModel.some(g => g.g === '訊號策略'), 'stats 要有「訊號策略」分組');
   // 4. 實盤表現、公開帳本、每週報告、狀態燈推播
-  const pf = tracker.perf(); assert.strictEqual(pf.models.signal.n, 1, '實盤表現算到 1 筆'); assert(pf.models.signal.net < 3 && pf.models.signal.net > 2.5, `扣成本後略少於 +3R（${pf.models.signal.net}）`);
+  const pf = tracker.perf(); assert.strictEqual(pf.models.signal.n, 1, '實盤表現算到 1 筆'); assert(pf.models.signal.net < 1 && pf.models.signal.net > 0.5, `扣成本後略少於 +1R（${pf.models.signal.net}）`);
   assert.strictEqual(pf.models.signal.lamp, 'grey', '不到 30 筆是灰燈');
   const lg = tracker.ledger(); assert(lg.length === 1 && lg[0].netR < 3 && lg[0].closedAt, '帳本只有已結束的單');
   const mon = Date.UTC(2026, 10, 30, 1, 30);   // 台灣 11/30（週一）09:30

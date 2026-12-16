@@ -4,7 +4,8 @@
 // 回測（research 的 tools/robust2.js，市價 0.05%＋資金費率）：2025/1～2026/11 +76R、回撤 −38R；樣本外 2020～2021 +50R、回撤 −29R
 // 指標寫法照抄 research 的 tools/intraday.js（回測用的那份），改規則時兩邊要一致
 (function (root) {
-  const P = { stN: 14, stK: 3, rr: 3, beAt: 0.6, minAtr: 0.5, maxAtr: 4, maxOpen: 5, feeBuf: 2 * 0.0005 * 1.05 };
+  const P = { stN: 14, stK: 3, rr: 1, beAt: 0,   // 2026-12 起改 1:1、不移保本（使用者決定；回測 1:1 不移保本比 1:1＋移保本好）
+     minAtr: 0.5, maxAtr: 4, maxOpen: 5, feeBuf: 2 * 0.0005 * 1.05 };
   const H1 = 3600e3, H4 = 4 * H1;
 
   const ema = (a, n) => { const k = 2 / (n + 1), o = new Array(a.length); let e = a[0]; for (let i = 0; i < a.length; i++) { e = i ? a[i] * k + e * (1 - k) : a[0]; o[i] = e; } return o; };
@@ -46,14 +47,14 @@
 
   // 建單：entry＝進場價（市價），risk＝訊號那根算出來的止損距離
   function open(dir, entry, risk) {
-    return { dir, entry, risk, stop: entry - dir * risk, stop0: entry - dir * risk, tp: entry + dir * P.rr * risk, beTrig: entry + dir * P.beAt * P.rr * risk, bePx: entry * (1 + dir * P.feeBuf), be: false };
+    return { dir, entry, risk, stop: entry - dir * risk, stop0: entry - dir * risk, tp: entry + dir * P.rr * risk, beTrig: P.beAt > 0 ? entry + dir * P.beAt * P.rr * risk : null, bePx: entry * (1 + dir * P.feeBuf), be: false };
   }
   // 持倉中逐根 1H 更新（跟回測一樣：先看止損、再看止盈；這根碰到 60% 的話下一根起止損移到保本）
   function step(s, b) {
     const up = s.dir > 0, ev = [];
     if (up ? b.l <= s.stop : b.h >= s.stop) { ev.push({ k: 'exit', why: s.be ? 'be' : 'loss', px: s.stop, R: (s.stop - s.entry) * s.dir / s.risk }); return ev; }
-    if (up ? b.h >= s.tp : b.l <= s.tp) { ev.push({ k: 'exit', why: 'win', px: s.tp, R: P.rr }); return ev; }
-    if (!s.be && (up ? b.h >= s.beTrig : b.l <= s.beTrig)) { s.be = true; s.stop = s.bePx; ev.push({ k: 'be', px: s.bePx }); }
+    if (up ? b.h >= s.tp : b.l <= s.tp) { ev.push({ k: 'exit', why: 'win', px: s.tp, R: (s.tp - s.entry) * s.dir / s.risk }); return ev; }   // 用這筆自己的止盈算 R（舊的 3R 單照 3R）
+    if (!s.be && s.beTrig != null && (up ? b.h >= s.beTrig : b.l <= s.beTrig)) { s.be = true; s.stop = s.bePx; ev.push({ k: 'be', px: s.bePx }); }
     return ev;
   }
 

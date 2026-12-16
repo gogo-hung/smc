@@ -324,8 +324,8 @@ async function onSignal(market) {
       BRAND, BAR,
       `💎 進場　${fp(entry)}`,
       `🧱 止損　${fp(o.stop)}（${pct(o.stop, entry)}）`,
-      `🏆 止盈　${fp(o.tp)}（3R）`,
-      `🔐 到 ${fp(o.beTrig)} → 止損移到 ${fp(o.bePx)}，鎖住本金`,
+      `🏆 止盈　${fp(o.tp)}（${SIGNAL.P.rr}R）`,
+      ...(o.beTrig != null ? [`🔐 到 ${fp(o.beTrig)} → 止損移到 ${fp(o.bePx)}，鎖住本金`] : ['🎯 不移保本，打到止盈或止損就出場']),
       BAR,
       sizeShort(entry, o.stop),
       ...(sig.cold ? [COLD_LINE] : []),
@@ -359,7 +359,7 @@ const COST = { fee: 0.0005, fund: 0.0001 };
 // 回測基準與停用線（停用線＝回測最大回撤的 1.2 倍）
 const BENCH = {
   trend: { name: '趨勢策略', exp: 0.078, dd: -32.8, stop: -39, src: 'OKX 56 幣、2025/1～2026/10、不限筆數' },
-  signal: { name: '訊號策略', exp: 0.098, dd: -38, stop: -46, src: 'OKX 59 幣、2025/1～2026/11、同時 5 筆、已扣手續費＋資金費率' },
+  signal: { name: '訊號策略', exp: 0.020, dd: -44, stop: -53, src: '1:1 不移保本，OKX 前 60 幣、2025/1～2026/12、同時 5 筆、已扣手續費＋資金費率' },
 };
 function costR(s) {
   const risk = s.risk || Math.abs(s.entry - (s.stop0 ?? s.stop)); if (!(risk > 0)) return 0;
