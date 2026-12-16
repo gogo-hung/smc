@@ -13,7 +13,7 @@ function stats(q, t0, funding) {
   const ex = [...q].sort((a, b) => a.t - b.t); let e = 0, p = 0, dd = 0; const half = {};
   for (const r of ex) { e += r.R; p = Math.max(p, e); dd = Math.min(dd, e - p); const d = new Date(r.t), k = `${d.getUTCFullYear()}${d.getUTCMonth() < 6 ? '上' : '下'}`; half[k] = (half[k] || 0) + r.R; }
   const hold = q.reduce((a, r) => a + (r.t - r.inT) / H, 0) / q.length;
-  return { n: q.length, tot: e, dd, half, hold, avg: e / q.length };
+  return { n: q.length, tot: e, dd, half, hold, avg: e / q.length, wr: q.filter(r => r.R > 0.05).length / (q.length || 1) };
 }
 const f = x => (x >= 0 ? '+' : '') + x.toFixed(0) + 'R';
 let HALVES = ['2025上', '2025下', '2026上', '2026下'];
@@ -34,16 +34,17 @@ let HALVES = ['2025上', '2025下', '2026上', '2026下'];
   // 1+4. 主要候選：每半年 + 資金費率
   md += `## 1. 每半年都賺嗎（含／不含資金費率）\n\n| 策略 | 資金費率 | 筆數 | 平均抱幾小時 | 平均每筆 | ${HALVES.join(' | ')} | 合計 | 最大回撤 |\n|---|---|---|---|---|${HALVES.map(() => '---').join('|')}|---|---|\n`;
   const MAIN = [
-    ['Supertrend 1:3＋60% 移保本、不限時間', ST, { rr: 3, be: 0.6, maxBars: 1e6 }],
-    ['Supertrend 1:3、抱 48 小時', ST, { rr: 3, be: 0, maxBars: 48 }],
-    ['Donchian 1:3＋60% 移保本、抱 24 小時', DC, { rr: 3, be: 0.6 }],
-    ['Donchian 1:2＋60% 移保本、不限時間', DC, { rr: 2, be: 0.6, maxBars: 1e6 }],
+    ['Supertrend 1:3＋60% 移保本（目前上線）', ST, { rr: 3, be: 0.6, maxBars: 1e6 }],
+    ['Supertrend 1:1＋60% 移保本（0.6R 移保本）', ST, { rr: 1, be: 0.6, maxBars: 1e6 }],
+    ['Supertrend 1:1、不移保本', ST, { rr: 1, be: 0, maxBars: 1e6 }],
+    ['Supertrend 1:1.5＋60% 移保本', ST, { rr: 1.5, be: 0.6, maxBars: 1e6 }],
+    ['Supertrend 1:2＋60% 移保本', ST, { rr: 2, be: 0.6, maxBars: 1e6 }],
   ];
   const cache = {};
   for (const [name, key, opt] of MAIN) {
     const all = run(key, opt); cache[name] = all; const q = pick(all, 5);
     for (const fund of [false, true]) { const x = stats(q, t0, fund);
-      md += `| ${name} | ${fund ? '有' : '沒有'} | ${x.n} | ${x.hold.toFixed(0)} | ${(x.avg >= 0 ? '+' : '') + x.avg.toFixed(3)}R | ${HALVES.map(h => f(x.half[h] || 0)).join(' | ')} | ${f(x.tot)} | ${x.dd.toFixed(0)}R |\n`; }
+      md += `| ${name} | ${fund ? '有' : '沒有'} | ${x.n} | ${x.hold.toFixed(0)} | ${(x.avg >= 0 ? '+' : '') + x.avg.toFixed(3)}R（勝率 ${(x.wr * 100).toFixed(0)}%） | ${HALVES.map(h => f(x.half[h] || 0)).join(' | ')} | ${f(x.tot)} | ${x.dd.toFixed(0)}R |\n`; }
     console.log(name, 'main done');
   }
 
@@ -52,7 +53,7 @@ let HALVES = ['2025上', '2025下', '2026上', '2026下'];
   const I2 = require('./intraday2');
   md += `### Supertrend（ATR 週期, 倍數）× 盈虧比 × 移保本位置，不限時間\n\n| Supertrend | 盈虧比 | 移保本 | 筆數 | ${HALVES.join(' | ')} | 合計 | 回撤 | 4 個半年都賺 |\n|---|---|---|---|${HALVES.map(() => '---').join('|')}|---|---|---|\n`;
   let stOk = 0, stTot = 0, stPos = 0;
-  for (const [n, k] of [[10, 3], [14, 3], [20, 3], [14, 2.5], [14, 4]]) for (const rr of [2, 3, 4]) for (const be of [0.5, 0.6, 0.75]) {
+  for (const [n, k] of [[10, 3], [14, 3], [20, 3], [14, 2.5], [14, 4]]) for (const rr of [1, 1.5, 2, 3]) for (const be of [0, 0.6, 0.8]) {
     const key = `__st_${n}_${k}`; if (!S[key]) S[key] = I2.flipST(n, k);
     const x = stats(pick(run(key, { rr, be, maxBars: 1e6 }), 5), t0, true); const all4 = HALVES.every(h => (x.half[h] || 0) > 0);
     stTot++; if (x.tot > 0) stPos++; if (all4) stOk++;
@@ -61,7 +62,7 @@ let HALVES = ['2025上', '2025下', '2026上', '2026下'];
   md += `\n**Supertrend：${stTot} 組裡 ${stPos} 組合計賺錢、${stOk} 組 4 個半年都賺**\n\n`;
   md += `### Donchian（突破幾根 × 止損幾倍 ATR）× 盈虧比，60% 移保本、抱 24 小時\n\n| 突破 | 止損 | 盈虧比 | 筆數 | ${HALVES.join(' | ')} | 合計 | 回撤 | 4 個半年都賺 |\n|---|---|---|---|${HALVES.map(() => '---').join('|')}|---|---|---|\n`;
   let dcOk = 0, dcTot = 0, dcPos = 0;
-  for (const nb of [15, 20, 30, 55]) for (const am of [1.5, 2, 3]) for (const rr of [2, 3]) {
+  for (const nb of (process.env.ST_ONLY ? [] : [15, 20, 30, 55])) for (const am of [1.5, 2, 3]) for (const rr of [2, 3]) {
     const key = `__dc_${nb}_${am}`; if (!S[key]) S[key] = I2.donchian(nb, am);
     const x = stats(pick(run(key, { rr, be: 0.6 }), 5), t0, true); const all4 = HALVES.every(h => (x.half[h] || 0) > 0);
     dcTot++; if (x.tot > 0) dcPos++; if (all4) dcOk++;
