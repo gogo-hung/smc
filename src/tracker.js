@@ -228,7 +228,7 @@ const isOpen = s => s.status === 'pending' || s.status === 'filled';
 const pct = (a, b) => `${(Math.abs(a - b) / b * 100).toFixed(2)}%`;
 const head = (sym, dir) => `📈趨勢策略｜${sym}USDT　${dir > 0 ? '多' : '空'}`;
 const sHead = (sym, dir) => `⚡訊號策略｜${sym}USDT　${dir > 0 ? '多' : '空'}`;
-const COLD_LINE = '🧊 冷門幣：滑價大、易插針，建議小倉（不列入成績單）';
+const COLD_LINE = '🧊 冷門幣（成交額 61～100 名）：滑價較大，建議小倉（不列入成績單）';
 const SHORT_NOTE = '⚠️ 僅供記錄參考，非投資建議';
 const DISCLAIMER = '⚠️以上內容僅供個人投資記錄使用，並不構成任何形式的投資建議或財務建議';
 // 倉位範例：本金 1000U、每筆風險 1%（虧 10U）；保證金放定損的 2 倍，才不會比止損先爆倉
@@ -247,7 +247,8 @@ async function onTrend(market) {
   const now = Date.now();
   // 1. 新訊號：最後一根已收盤的 4H 出訊號，而且收盤不到 1 小時（服務睡著醒來的舊訊號不追）
   for (const [sym, m] of Object.entries(market)) {
-    if (!m.htf || m.htf.length < 210) continue;   // 全部幣都建單推播；前 60 名以外標 cold＋extra（不算成績）
+    if (!m.htf || m.htf.length < 210) continue;   // 前 100 名建單推播；61～100 名標 cold＋extra（不算成績）
+    if (m.watchOnly && !(m.rank <= cfg.PUSH_N)) continue;   // 100 名以外只觀察
     const a = TREND.analyze(sym, m.htf);
     if (!a.sig || now - a.sigT > 3600e3) continue;
     const k = `${sym}:trend:${a.sigT}`;
@@ -305,6 +306,7 @@ async function onSignal(market) {
   let changed = false;
   const now = Date.now();
   for (const [sym, m] of Object.entries(market)) {
+    if (m.watchOnly && !(m.rank <= cfg.PUSH_N)) continue;   // 100 名以外只觀察，不建單不推播
     if (!m.ltf || m.ltf.length < 220 || !m.htf || m.htf.length < 210) continue;
     const a = SIGNAL.analyze(sym, m.ltf, m.htf);
     if (!a.sig || now - a.sigT > 3600e3) continue;   // 1H 收盤 1 小時內才建單

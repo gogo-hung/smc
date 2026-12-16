@@ -73,7 +73,8 @@ async function pickUniverse() {
   const others = !cfg.SCAN_ALL ? [] : contracts
     .filter(s => !symbols.includes(s) && !cfg.EXCLUDE.includes(base(s)) && (cfg.INCLUDE_TRADFI || !isTradfi(s)) && (vol.get(s) || 0) > 0)
     .sort((a, b) => (vol.get(b) || 0) - (vol.get(a) || 0));
-  return { symbols, others, vol, price, allTickers };
+  const rank = new Map(ranked.map((s, i) => [s, i + 1]));   // 成交額排名（推播只推前 PUSH_N 名）
+  return { symbols, others, vol, price, allTickers, rank };
 }
 
 // 用目前的行情與規則重新判斷（改規則時不用重抓資料）
@@ -101,7 +102,7 @@ async function scanOnce() {
   state.scanning = true; state.errors = [];
   const t0 = Date.now();
   try {
-    const { symbols, others, vol, price, allTickers } = await pickUniverse();
+    const { symbols, others, vol, price, allTickers, rank } = await pickUniverse();
     const now = Date.now();
     const fetched = await bingx.pool(symbols, async symbol => {
       const sym = symbol.replace(/-USDT$/, '');
@@ -123,7 +124,7 @@ async function scanOnce() {
         stale(prev && prev.ltf, '1h') ? bingx.getKlines(symbol, cfg.LTF_INTERVAL, cfg.LTF_LIMIT) : Promise.resolve(prev.ltf),
         stale(prev && prev.htf, '4h') ? bingx.getKlines(symbol, '4h', cfg.HTF_LIMIT) : Promise.resolve(prev.htf),
       ]);
-      return { sym, symbol, ltf, htf, quoteVolume: vol.get(symbol) || 0, price: price.get(symbol), watchOnly: true };
+      return { sym, symbol, ltf, htf, quoteVolume: vol.get(symbol) || 0, price: price.get(symbol), watchOnly: true, rank: rank.get(symbol) || 9999 };
     }, cfg.ALL_CONCURRENCY);
     const market = {};
     for (const f of fetched2) { if (f && !f.error) market[f.sym] = f; }   // 其他幣抓失敗不算錯誤（下一輪再抓）
@@ -138,7 +139,7 @@ async function scanOnce() {
     if (process.env.NEWS !== 'off') require('./news').refresh().catch(() => {});   // 新聞：背景更新，不等它
     try { sentiment.update(core, allTickers); await sentiment.refreshFng(); await sentiment.refreshDeriv(state.ctx.funding); await sentiment.refreshStable(); sentiment.analyze(); } catch (e) { state.errors.push(`市場情緒：${e.message}`); }
     state.trend = Object.values(market).map(m => { const a = TREND.analyze(m.sym, m.htf || []); if (m.watchOnly) a.watchOnly = true; return a; }).filter(a => a.state !== 'nodata');
-    state.signal = Object.values(market).map(m => { try { const a = SIGNAL.analyze(m.sym, m.ltf || [], m.htf || []); if (m.watchOnly) a.watchOnly = true; return a; } catch (e) { return { sym: m.sym, state: 'nodata' }; } }).filter(a => a.state !== 'nodata');
+    state.signal = Object.values(market).map(m => { try { const a = SIGNAL.analyze(m.sym, m.ltf || [], m.htf || []); if (m.watchOnly) { a.watchOnly = true; a.rank = m.rank; } return a; } catch (e) { return { sym: m.sym, state: 'nodata' }; } }).filter(a => a.state !== 'nodata');
     await tracker.onScan(results, market, { smcPush: state.rules.smcPush === 'on', trend: state.rules.trend !== 'off', signal: state.rules.signal !== 'off' });
 
     state.lastScan = Date.now(); state.lastError = null;

@@ -26,6 +26,7 @@ module.exports = {
 
   // 掃描範圍：24h 成交額前 N 名 + 自選清單，排除清單裡的幣
   TOP_N: num(process.env.TOP_N, 60),
+  PUSH_N: num(process.env.PUSH_N, 100),   // 推播／建單只到成交額前 100 名（61～100 名標 🧊 冷門、不算成績）
   WATCHLIST: list(process.env.WATCHLIST),        // 例：BTC,ETH,SOL
   EXCLUDE: list(process.env.EXCLUDE),            // 例：USDC,FDUSD
   INCLUDE_TRADFI: /^(1|true|yes)$/i.test(process.env.INCLUDE_TRADFI || ''), // 是否掃 BingX 的美股、指數、商品（NC 開頭）
